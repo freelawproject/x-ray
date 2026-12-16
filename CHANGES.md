@@ -6,7 +6,8 @@
 
 ## Upcoming Changes
 
-- N/A
+ - Removed the old contributor license agreement form. The README now says
+   that the agreement is signed online through the CLA Assistant bot.
 
 ## Current Version
 
