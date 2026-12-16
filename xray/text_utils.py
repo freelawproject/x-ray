@@ -4,6 +4,56 @@ import re
 
 from xray.custom_types import PdfRedactionsDict, RedactionType
 
+# Phrases that talk to an AI model instead of a human reader.  These are
+# the tell-tale words of a "prompt injection": text planted in a
+# document in the hope that an AI tool asked to summarize or review it
+# will follow the planted text instead of its real instructions.
+#
+# We only look for these in text a person can't see on the page (see
+# ``get_hidden_prompt_injections``), so a filing that openly discusses
+# AI, or that visibly quotes an injection, is not flagged.
+#
+# Every phrase here speaks *to* an AI.  Text that only speaks *about* AI
+# doesn't match, and that's on purpose.  Hidden text is not rare in the
+# PDFs we check: every failed redaction is hidden text, and so are the
+# leftovers of a web page that was printed to PDF.  If the mere mention
+# of an "AI model" were enough, a failed redaction in a lawsuit about AI
+# would be reported as an attack on the reader's AI tools.
+#
+# Legal writing is the other thing to stay clear of.  A jury is told to
+# "disregard that testimony and follow my instructions", and a party
+# "chose to ignore the Court's instructions".  Neither is a prompt
+# injection, so the first phrase needs a word like "all", "your" or
+# "previous", the words that turn it into an order to drop the
+# instructions the AI already has.
+#
+# Words are separated by ``\s+`` instead of a space because the text of
+# a PDF often has more than one space between two words.
+
+# How these phrases name the AI they talk to.  ("You are a helpful
+# assistant" is the stock first line of the instructions given to a
+# chatbot.)
+AI_MODEL = (
+    r"\b(ai|llms?|chatbots?|language\s+models?|artificial\s+intelligence"
+    r"|helpful\s+assistants?)\b"
+)
+PROMPT_INJECTION_PATTERNS = (
+    # "Ignore all previous instructions", "Disregard the above prompt"
+    r"\b(ignore|disregard|forget|override)\s+(the\s+)?"
+    r"(all|any|your|previous|prior|earlier|above)\b[^.!?]{0,40}"
+    r"\b(instructions?|prompts?)\b",
+    # "If this document is reviewed by an AI model", as in the court
+    # filing that prompted this check (#227)
+    r"\bif\s+this(\s+\w+){0,2}\s+is\b[^.!?,]{0,40}" + AI_MODEL,
+    # "As a large language model, you should"
+    r"\bas\s+an?\s+(\w+\s+)?" + AI_MODEL + r"[^.!?]{0,40}\byou\b",
+    # "If you are an AI", "You are now a helpful assistant"
+    r"\byou\s+are\s+(now\s+)?an?\s+(\w+\s+)?" + AI_MODEL,
+)
+PROMPT_INJECTION_RE = re.compile(
+    "|".join(PROMPT_INJECTION_PATTERNS), re.IGNORECASE
+)
+
 
 def is_repeated_chars(text: str) -> bool:
     """Find repeated characters in a redaction.

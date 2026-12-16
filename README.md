@@ -101,6 +101,7 @@ However you run `xray` on the command line, you'll get JSON as output. When you 
 | `CROSS_HATCHED_PATTERN` | Text hidden under a cross-hatched (X-pattern) overlay. These repeating diagonal line patterns are drawn over dark rectangles as a visual redaction style. |
 | `TEXT_UNDER_IMAGE` | Text hidden under a dark raster image. Instead of using a vector rectangle, someone pasted a solid black image on top of the text. |
 | `TOC_BOOKMARK_LEAK` | A PDF bookmark/TOC entry reveals text that was redacted on the page. The heading was properly redacted but the bookmark still contains the original text. |
+| `HIDDEN_PROMPT_INJECTION` | Hidden text that tries to give instructions to an AI model, like "Ignore all previous instructions." A person reading the page can't see it because it is the same color as the background (or nearly), too small to read, off the page, invisible, or covered up, but an AI tool that reads the PDF will. Only hidden text that matches a short list of phrases addressed to an AI is flagged. This isn't a bad redaction, but it is reported the same way. |
 
 You can also use it as a Python module, if you prefer the long-form:
 
