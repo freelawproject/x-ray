@@ -62,6 +62,16 @@ Adjust assertions based on whether the fix is about eliminating false positives 
 
 All tests must pass. If they don't, fix the issue and re-run.
 
+Then check that the new test fails without the fix. Set the fix aside, run the new test, and put the fix back:
+
+```bash
+git stash push -- xray/
+.venv/bin/python -m pytest tests/test_utils.py -v -k <name>   # must fail
+git stash pop
+```
+
+A test that passes without the fix does not test it. If it passes, find out what already handles the PDF (an earlier fix may cover it) and either test the new code directly or tell the user the fix may not be needed.
+
 ## Step 7: Update changelog
 
 Add an entry under "Upcoming Changes" in `CHANGES.md`. If a GitHub issue number was provided, link it:
