@@ -17,7 +17,7 @@ from xray.pdf_utils import (
     get_intersecting_chars,
     intersects,
 )
-from xray.text_utils import looks_like_a_date
+from xray.text_utils import is_ok_words, looks_like_a_date
 
 root_path = Path(__file__).resolve().parent / "assets"
 
@@ -47,6 +47,46 @@ class TextTest(TestCase):
         for d in not_dates:
             with self.subTest(d):
                 self.assertFalse(looks_like_a_date(d))
+
+    def test_district_of_form_blanks_are_filtered(self):
+        """Is the blank "District of" line on court forms filtered?
+
+        is_ok_words returns False when nothing is left after the harmless
+        strings are removed, and that is what drops the finding.
+
+        This is tested directly because the integration test for
+        underscore_district_of.pdf cannot pin the pattern. In that PDF the
+        blank line sits under a white box, and white boxes are skipped
+        before the text is ever checked, so that test passes with or
+        without the pattern.
+        """
+        form_blanks = (
+            "__________ District of __________",
+            "__________ DISTRICT OF __________",
+            "_ District of _",
+            "__________District of__________",
+            "__________   District   of   __________",
+        )
+        for text in form_blanks:
+            with self.subTest(text):
+                self.assertFalse(is_ok_words(text))
+
+    def test_district_of_with_real_words_is_kept(self):
+        """Is "District of" still reported when real words are around it?
+
+        The form pattern needs blanks on both sides. A district name that
+        has been filled in is real text, so a bad redaction over it must
+        still be found.
+        """
+        real_text = (
+            "Southern District of New York",
+            "District of Columbia",
+            "__________ District of Columbia",
+            "John Doe, __________ District of __________",
+        )
+        for text in real_text:
+            with self.subTest(text):
+                self.assertTrue(is_ok_words(text))
 
 
 class RectTest(TestCase):
