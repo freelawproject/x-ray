@@ -396,3 +396,11 @@ class IntegrationTest(TestCase):
             msg=f"Expected 2 bad redactions from unapplied Redact "
             f"annotations, got {len(redactions.get(1, []))}.",
         )
+        # Only the marked text should come back, not the letters of the
+        # neighbouring lines that the annotation's Rect also touches.
+        self.assertEqual(
+            sorted(len(r["text"]) for r in redactions[1]),
+            [12, 127],
+            msg="Expected only the text marked by each annotation's "
+            "QuadPoints (12 and 127 characters).",
+        )

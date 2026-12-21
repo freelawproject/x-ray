@@ -298,10 +298,39 @@ def get_unapplied_redact_annotations(page: Page) -> list[RedactionType]:
         if not annot_rect.intersects(page.rect):
             continue
 
-        # Clip to visible area
-        visible_rect = annot_rect & page.rect
-        text = page.get_text("text", clip=visible_rect)
-        text = " ".join(text.split())
+        # Read the marked regions (QuadPoints) when there are any. The
+        # annotation's Rect can be larger than they are, and for a mark that
+        # spans lines it is the box around all of them, so clipping to it
+        # picks up text that was never marked. get_text(clip=...) keeps every
+        # character that touches the clip, so use the middle of each quad's
+        # height: text on the same line crosses it, text on the next line does
+        # not.
+        vertices = annot.vertices or []
+        quads = [
+            fitz.Quad(vertices[i : i + 4]).rect
+            for i in range(0, len(vertices) - 3, 4)
+        ]
+        if quads:
+            regions = []
+            for q in quads:
+                margin = q.height * 0.3
+                regions.append(
+                    fitz.Rect(q.x0, q.y0 + margin, q.x1, q.y1 - margin)
+                    & page.rect
+                )
+            bbox_rect = fitz.Rect(quads[0])
+            for q in quads[1:]:
+                bbox_rect |= q
+            visible_rect = bbox_rect & page.rect
+        else:
+            visible_rect = annot_rect & page.rect
+            regions = [visible_rect]
+
+        text = " ".join(
+            " ".join(page.get_text("text", clip=region).split())
+            for region in regions
+            if not region.is_empty
+        )
         if text:
             redaction: RedactionType = {
                 "bbox": (
