@@ -254,6 +254,16 @@ class IntegrationTest(IsolatedAsyncioTestCase):
         redactions = await xray.inspect(self.path)
         self.assertEqual(len(redactions[1]), 3)
 
+    async def test_bad_redactions_on_rotated_pages(self):
+        """Do we find the same bad redactions when a page is rotated?"""
+        expected = await xray.inspect(self.path)
+        for rotation in (90, 180, 270):
+            with self.subTest(rotation=rotation):
+                with fitz.open(self.path) as pdf:
+                    pdf[0].set_rotation(rotation)
+                    data = pdf.tobytes()
+                self.assertEqual(await xray.inspect(data), expected)
+
     async def test_tricky_rectangles(self):
         """Check that tricky PDFs don't create false positives.
 
