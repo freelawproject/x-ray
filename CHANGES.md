@@ -6,7 +6,7 @@
 
 ## Upcoming Changes
 
-- N/A
+ - Fix bad redactions being missed on rotated pages.
 
 ## Current Version
 
