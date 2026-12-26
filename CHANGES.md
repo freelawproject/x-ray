@@ -6,7 +6,10 @@
 
 ## Upcoming Changes
 
-- N/A
+- Added a differential evaluation report for pull requests: runs
+  `inspect()` over the test corpus under the base and head
+  checkouts and reports added, removed, and changed findings with
+  masked text. Report only; it never fails a build.
 
 ## Current Version
 
