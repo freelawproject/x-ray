@@ -10,6 +10,7 @@ import httpx2
 from fitz import Document
 
 from .custom_types import PdfRedactionsDict
+from .layer_utils import get_hidden_layer_redactions
 from .pdf_utils import get_bad_redactions
 from .text_utils import check_if_all_dates
 
@@ -47,7 +48,15 @@ async def inspect(file: str | bytes | Path) -> PdfRedactionsDict:
             if redactions:
                 bad_redactions[page_number] = redactions
 
-    return check_if_all_dates(bad_redactions)
+        # The all-dates filter applies to page redactions only; hidden
+        # layer text is reported even when it happens to be a date.
+        bad_redactions = check_if_all_dates(bad_redactions)
+        for page_number, findings in get_hidden_layer_redactions(
+            pdf, bad_redactions
+        ).items():
+            bad_redactions.setdefault(page_number, []).extend(findings)
+
+    return bad_redactions
 
 
 async def cli(args=None):
