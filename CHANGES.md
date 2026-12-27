@@ -6,7 +6,10 @@
 
 ## Upcoming Changes
 
-- N/A
+- Added an opt-in per-document `timeout` to `inspect()` and a
+    `--timeout` CLI flag. When the limit is exceeded, analysis is
+    terminated and `InspectionTimeoutError` is raised instead of
+      returning partial findings. The default is unchanged.
 
 ## Current Version
 
