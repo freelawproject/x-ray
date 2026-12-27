@@ -278,6 +278,81 @@ def filter_redactions_by_pixmap(
     return bad_redactions
 
 
+def merge_adjacent_findings(
+    redactions: list[RedactionType],
+    epsilon: float = 1.0,
+) -> list[RedactionType]:
+    """Merge findings on a page whose boxes overlap or touch.
+
+    One redaction drawn as several adjacent rectangles otherwise
+    reports as many fragment findings. Findings whose boxes overlap,
+    or come within ``epsilon`` points of each other, merge into one:
+    the union box, with fragment texts joined in reading order
+    (top to bottom, then left to right) by a single space. Exact
+    duplicate fragments are kept once. Findings separated by a real
+    gap stay separate, and no fragment text is dropped.
+
+    :param redactions: Findings for a single page.
+    :param epsilon: Gap in points that still counts as touching.
+    :return: The merged findings, in reading order.
+    """
+    if len(redactions) < 2:
+        return redactions
+
+    # Union-find over findings whose boxes overlap or touch.
+    parent = list(range(len(redactions)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def touches(a: RedactionType, b: RedactionType) -> bool:
+        ax0, ay0, ax1, ay1 = a["bbox"]
+        bx0, by0, bx1, by1 = b["bbox"]
+        return (
+            ax0 - epsilon <= bx1
+            and bx0 - epsilon <= ax1
+            and ay0 - epsilon <= by1
+            and by0 - epsilon <= ay1
+        )
+
+    for i in range(len(redactions)):
+        for j in range(i + 1, len(redactions)):
+            if touches(redactions[i], redactions[j]):
+                parent[find(i)] = find(j)
+
+    groups: dict[int, list[RedactionType]] = {}
+    for i, redaction in enumerate(redactions):
+        groups.setdefault(find(i), []).append(redaction)
+
+    merged = []
+    for group in groups.values():
+        if len(group) == 1:
+            merged.append(group[0])
+            continue
+        ordered = sorted(group, key=lambda r: (r["bbox"][1], r["bbox"][0]))
+        texts = []
+        for redaction in ordered:
+            text = redaction["text"].strip()
+            if text and text not in texts:
+                texts.append(text)
+        merged.append(
+            {
+                "bbox": (
+                    min(r["bbox"][0] for r in group),
+                    min(r["bbox"][1] for r in group),
+                    max(r["bbox"][2] for r in group),
+                    max(r["bbox"][3] for r in group),
+                ),
+                "text": " ".join(texts),
+            }
+        )
+
+    return sorted(merged, key=lambda r: (r["bbox"][1], r["bbox"][0]))
+
+
 def get_bad_redactions(page: Page) -> list[RedactionType]:
     """Get the bad redactions for a page from a PDF
 
@@ -290,4 +365,4 @@ def get_bad_redactions(page: Page) -> list[RedactionType]:
     redactions = group_chars_by_rect(intersecting_chars, good_rectangles)
     bad_redactions = filter_redactions_by_text(redactions)
     bad_redactions = filter_redactions_by_pixmap(bad_redactions, page)
-    return bad_redactions
+    return merge_adjacent_findings(bad_redactions)
