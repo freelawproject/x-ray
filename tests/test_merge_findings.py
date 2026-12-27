@@ -6,6 +6,7 @@ import fitz
 
 from xray import inspect
 from xray.pdf_utils import merge_adjacent_findings
+from xray.text_utils import looks_like_a_date
 
 
 def finding(bbox, text):
@@ -71,6 +72,24 @@ class MergeAdjacentFindingsTest(unittest.TestCase):
         self.assertEqual(merge_adjacent_findings([]), [])
         single = [finding((0, 0, 50, 10), "alpha")]
         self.assertEqual(merge_adjacent_findings(single), single)
+
+    def test_uneven_boxes_keep_word_order(self):
+        merged = merge_adjacent_findings(
+            [
+                finding((72, 90, 105, 104), "alpha"),
+                finding((105, 89, 140, 104), "bravo"),
+            ]
+        )
+        self.assertEqual(merged[0]["text"], "alpha bravo")
+
+    def test_joined_dates_still_look_like_dates(self):
+        merged = merge_adjacent_findings(
+            [
+                finding((0, 0, 50, 10), "12/13/21"),
+                finding((50, 0, 100, 10), "12/14/21"),
+            ]
+        )
+        self.assertTrue(looks_like_a_date(merged[0]["text"]))
 
 
 def make_pdf(pages):

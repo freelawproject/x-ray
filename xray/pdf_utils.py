@@ -332,7 +332,26 @@ def merge_adjacent_findings(
         if len(group) == 1:
             merged.append(group[0])
             continue
-        ordered = sorted(group, key=lambda r: (r["bbox"][1], r["bbox"][0]))
+        # Group into text lines first: boxes on one line can have
+        # slightly different top edges, and sorting by top edge alone
+        # would reverse their word order.
+        lines: list[list[RedactionType]] = []
+        for redaction in sorted(group, key=lambda r: r["bbox"][1]):
+            for line in lines:
+                if any(
+                    redaction["bbox"][1] < other["bbox"][3]
+                    and other["bbox"][1] < redaction["bbox"][3]
+                    for other in line
+                ):
+                    line.append(redaction)
+                    break
+            else:
+                lines.append([redaction])
+        ordered = [
+            redaction
+            for line in lines
+            for redaction in sorted(line, key=lambda r: r["bbox"][0])
+        ]
         texts = []
         for redaction in ordered:
             text = redaction["text"].strip()

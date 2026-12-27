@@ -62,4 +62,4 @@ def looks_like_a_date(text: str) -> bool:
     :returns True if it's a date, else False
     """
     text = re.sub(r"[0-3]?\d[/\-][0-3]?\d[/\-]\d{2,4}", "", text)
-    return len(text) == 0
+    return len(text.strip()) == 0
