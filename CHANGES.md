@@ -6,7 +6,10 @@
 
 ## Upcoming Changes
 
-- N/A
+- Sensitive patterns (formatted SSNs and email addresses) in
+  document metadata, XMP, and embedded files are now reported
+  under page 0. Ordinary metadata and clean attachments produce
+  no findings.
 
 ## Current Version
 
