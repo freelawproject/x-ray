@@ -6,7 +6,10 @@
 
 ## Upcoming Changes
 
-- N/A
+- Text on turned-off layers (optional content groups) is now
+  reported as a finding on its page, prefixed with the layer
+  name. Visible layers and documents without layers are
+  unchanged.
 
 ## Current Version
 
