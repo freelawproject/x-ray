@@ -6,7 +6,10 @@
 
 ## Upcoming Changes
 
-- N/A
+- Findings whose boxes overlap or touch on a page now merge into
+  one finding with the union box and fragment texts joined in
+  reading order, instead of reporting one redaction as many
+  fragments. Separated redactions stay separate.
 
 ## Current Version
 
