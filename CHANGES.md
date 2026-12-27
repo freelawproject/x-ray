@@ -121,7 +121,3 @@ Failed release.
 
 Add support for bytes as input, making it easier to check files that are not
 on disk. This is common when downloading a file, for example.
-- Added an opt-in per-document `timeout` to `inspect()` and a
-  `--timeout` CLI flag. When the limit is exceeded, analysis is
-  terminated and `InspectionTimeoutError` 
-
