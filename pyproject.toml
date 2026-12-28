@@ -61,4 +61,3 @@ dev = [
 
 [tool.setuptools]
 packages = [ "xray" ]
-
