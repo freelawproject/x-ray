@@ -396,3 +396,105 @@ class IntegrationTest(TestCase):
             msg=f"Expected 2 bad redactions from unapplied Redact "
             f"annotations, got {len(redactions.get(1, []))}.",
         )
+        # Only the marked text should come back, not the letters of the
+        # neighbouring lines that the annotation's Rect also touches.
+        self.assertEqual(
+            sorted(len(r["text"]) for r in redactions[1]),
+            [12, 127],
+            msg="Expected only the text marked by each annotation's "
+            "QuadPoints (12 and 127 characters).",
+        )
+
+
+class UnappliedRedactQuadPointsTest(TestCase):
+    """Edge cases for reading the text marked by a Redact annotation."""
+
+    lines = (
+        "Alpha Bravo Charlie Delta",
+        "Echo Foxtrot Golf Hotel",
+        "India Juliet Kilo Lima",
+    )
+
+    def _page(self):
+        doc = fitz.open()
+        page = doc.new_page()
+        y = 100
+        for line in self.lines:
+            page.insert_text((72, y), line, fontsize=11)
+            y += 15.4
+        return doc, page
+
+    @staticmethod
+    def _word(page, word):
+        return next(
+            Rect(w[:4]) for w in page.get_text("words") if w[4] == word
+        )
+
+    @staticmethod
+    def _set_quads(page, annot, points):
+        height = page.rect.height
+        values = " ".join(f"{x:.2f} {height - y:.2f}" for x, y in points)
+        page.parent.xref_set_key(annot.xref, "QuadPoints", f"[{values}]")
+
+    def _texts(self, build):
+        doc, page = self._page()
+        build(page)
+        reopened = fitz.open("pdf", doc.tobytes())
+        from xray.pdf_utils import get_unapplied_redact_annotations
+
+        return [
+            r["text"] for r in get_unapplied_redact_annotations(reopened[0])
+        ]
+
+    def test_one_quad_over_several_lines_keeps_every_line(self):
+        def build(page):
+            rect = self._word(page, "Bravo") | self._word(page, "Foxtrot")
+            annot = page.add_redact_annot(rect)
+            self._set_quads(
+                page,
+                annot,
+                [
+                    (rect.x0, rect.y0),
+                    (rect.x1, rect.y0),
+                    (rect.x0, rect.y1),
+                    (rect.x1, rect.y1),
+                ],
+            )
+
+        self.assertEqual(self._texts(build), ["Bravo Foxtrot"])
+
+    def test_zero_height_quad_falls_back_to_rect(self):
+        def build(page):
+            rect = self._word(page, "Bravo")
+            annot = page.add_redact_annot(rect)
+            mid = (rect.y0 + rect.y1) / 2
+            self._set_quads(
+                page,
+                annot,
+                [
+                    (rect.x0, mid),
+                    (rect.x1, mid),
+                    (rect.x0, mid),
+                    (rect.x1, mid),
+                ],
+            )
+
+        self.assertEqual(self._texts(build), ["Bravo"])
+
+    def test_quads_off_the_page_fall_back_to_rect(self):
+        def build(page):
+            annot = page.add_redact_annot(self._word(page, "Bravo"))
+            self._set_quads(
+                page, annot, [(700, 900), (800, 900), (700, 910), (800, 910)]
+            )
+
+        self.assertEqual(self._texts(build), ["Bravo"])
+
+    def test_two_quads_on_two_lines(self):
+        def build(page):
+            delta = self._word(page, "Delta").quad
+            echo = self._word(page, "Echo").quad
+            annot = page.add_redact_annot(delta)
+            self._set_quads(page, annot, [*delta, *echo])
+
+        self.assertEqual(self._texts(build), ["Delta Echo"])
