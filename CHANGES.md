@@ -9,8 +9,11 @@
  - Fix bad redactions being missed on rotated pages.
  - Removed the old contributor license agreement form. The README now says
    that the agreement is signed online through the CLA Assistant bot.
- - Upgraded PyMuPDF to version 1.28.2, and import it as `pymupdf` since the
-   `fitz` name is deprecated.
+ - Upgraded PyMuPDF to version 2.3, and import it as `pymupdf` since the `fitz`
+   name is deprecated. Python 3.15 uses version 1.28 for now, because PyMuPDF 2
+   requires onnxruntime, which doesn't support Python 3.15 yet.
+ - Fix bad redactions being missed when text is stretched horizontally. This
+   isn't fixed on Python 3.15, since it requires PyMuPDF 2.
  - Sped up redaction checks, particularly on pages with many rectangles.
  - Updated dependencies and development tools.
 

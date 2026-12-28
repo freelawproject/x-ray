@@ -219,6 +219,29 @@ class RenderedRedactionTest(TestCase):
                 self.assertEqual([r["text"] for r in redactions], expected)
 
 
+class StretchedTextTest(TestCase):
+    """Do we find bad redactions when text is stretched?"""
+
+    @unittest.skipIf(
+        pymupdf.pymupdf_version_tuple < (2, 1),
+        "PyMuPDF 2.1 fixed the height of stretched characters",
+    )
+    def test_horizontally_stretched_text(self):
+        """Do we find text that's three times wider than normal?"""
+        with pymupdf.open() as pdf:
+            page = pdf.new_page()
+            origin = pymupdf.Point(100, 112)
+            page.insert_text(
+                origin,
+                "Secret",
+                fontsize=10,
+                morph=(origin, pymupdf.Matrix(3, 1)),
+            )
+            page.draw_rect((95, 100, 300, 116), color=None, fill=(0, 0, 0))
+            redactions = get_bad_redactions(page)
+        self.assertEqual([r["text"] for r in redactions], ["Secret"])
+
+
 class InspectApiTest(IsolatedAsyncioTestCase):
     """Does the API of the inspect method work properly?"""
 

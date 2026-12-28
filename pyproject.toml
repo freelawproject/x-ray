@@ -34,7 +34,9 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "PyMuPDF==1.28.2",
+    "PyMuPDF>=2.3,<3; python_version < '3.15'",
+    # PyMuPDF 2 requires onnxruntime, which doesn't support Python 3.15 yet.
+    "PyMuPDF>=1.28.2,<2; python_version >= '3.15'",
     "httpx2[http2]>=2.13.1",
 ]
 
