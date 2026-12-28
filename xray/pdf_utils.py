@@ -8,7 +8,7 @@ import typing
 import pymupdf
 from pymupdf import Page, Rect
 
-from .custom_types import CharDictType, RedactionType
+from .custom_types import CharDictType, DrawnRect, RedactionType
 from .text_utils import is_ok_words, is_repeated_chars
 
 # Disable graphics antialiasing for exact rectangle comparisons, but retain
@@ -17,16 +17,15 @@ pymupdf.TOOLS.set_aa_level(0)
 pymupdf.mupdf.fz_set_text_aa_level(8)
 
 
-def get_good_rectangles(page: Page) -> list[Rect]:
+def get_good_rectangles(page: Page) -> list[DrawnRect]:
     """Find rectangles in the PDFs that might be redactions.
 
     :param page: The PyMuPDF Page to look for rectangles within.
-    :returns A list of PyMUPDF.Rect objects for each non-white, fully opaque
+    :returns A list of DrawnRect objects for each non-white, fully opaque
     rectangle that's big enough to be a possible redaction. If none, returns
-    an empty list. Also enhances the Rect object by including the sequence
-    number and fill color of the parent drawing. This allows us to later
-    determine if a letter is above or below a rectangle or whether it's the
-    same color.
+    an empty list. Each has the sequence number and fill color of its parent
+    drawing. This allows us to later determine if a letter is above or below a
+    rectangle or whether it's the same color.
     """
     drawings = page.get_drawings()
     good_rectangles = []
@@ -61,12 +60,15 @@ def get_good_rectangles(page: Page) -> list[Rect]:
         # say that the letters before and after the redaction are badly
         # redacted. Instead, use the rectangles from the "items" key, which in
         # the above example would yield two rectangles ("re" types).
-        rectangles = [item[1] for item in drawing["items"] if item[0] == "re"]
+        #
+        # Give each one the sequence number and color of its parent drawing.
+        rectangles = [
+            DrawnRect(item[1], drawing["seqno"], drawing["fill"])
+            for item in drawing["items"]
+            if item[0] == "re"
+        ]
 
         for rectangle in rectangles:
-            # Give it the sequence number and color of its parent drawing
-            rectangle.seqno = drawing["seqno"]
-            rectangle.fill = drawing["fill"]
             if rectangle.y1 <= 43:
                 # It's a header, ignore it
                 continue
@@ -103,14 +105,11 @@ def get_overlap_area(a: Rect, b: Rect) -> float:
 
 
 def intersects(
-    text_rect: Rect,
-    rectangles: list[Rect],
+    text_rect: DrawnRect,
+    rectangles: list[DrawnRect],
     occlusion_threshold: float = 0.0,
 ) -> bool:
     """Determine if a rectangle intersects is occluded by a list of others
-
-    This uses Rect objects, but note that they must have extra attributes of
-    "fill" and "seqno".
 
     :param text_rect: The rectangle around the text to check for intersections.
     :param rectangles: A list of rectangles to check for intersections.
@@ -122,11 +121,6 @@ def intersects(
     :return True if any part of the bbox intersects with any of the rectangles,
     else False.
     """
-    for rect in rectangles + [text_rect]:
-        assert all([hasattr(rect, "seqno"), hasattr(rect, "fill")]), (
-            "Rectangle lacks required 'seqno' or 'fill' attribute."
-        )
-
     for rect in rectangles:
         # Only a later rectangle or one with the same color can hide text.
         if rect.seqno <= text_rect.seqno and rect.fill != text_rect.fill:
@@ -138,7 +132,7 @@ def intersects(
 
 
 def get_intersecting_chars(
-    page: Page, rectangles: list[Rect]
+    page: Page, rectangles: list[DrawnRect]
 ) -> list[CharDictType]:
     """Get the chars that are occluded by the rectangles
 
@@ -146,7 +140,7 @@ def get_intersecting_chars(
     against only those rectangles.
 
     :param page: The PyMuPDF.Page object to inspect
-    :param rectangles: A list of PyMuPDF.Rect objects from the page (aka the
+    :param rectangles: A list of DrawnRect objects from the page (aka the
     redactions).
     :return A list of characters that are under the rectangles
     """
@@ -158,9 +152,7 @@ def get_intersecting_chars(
     for span in spans:
         span_seq_no = span["seqno"]
         span_color = span["color"]
-        span_rect = pymupdf.Rect(span["bbox"])
-        span_rect.seqno = span_seq_no
-        span_rect.fill = span_color
+        span_rect = DrawnRect(span["bbox"], span_seq_no, span_color)
         # A span encloses its characters, so reuse its matching rectangles.
         span_rectangles = [
             rect for rect in rectangles if intersects(span_rect, [rect])
@@ -168,9 +160,7 @@ def get_intersecting_chars(
         if not span_rectangles:
             continue
         for char in span["chars"]:
-            char_rect = pymupdf.Rect(char[3])
-            char_rect.seqno = span_seq_no
-            char_rect.fill = span_color
+            char_rect = DrawnRect(char[3], span_seq_no, span_color)
             if intersects(char_rect, span_rectangles, occlusion_threshold=0.8):
                 char_dict: CharDictType = {
                     "rect": char_rect,
@@ -183,7 +173,7 @@ def get_intersecting_chars(
 
 def group_chars_by_rect(
     chars: list[CharDictType],
-    rectangles: list[Rect],
+    rectangles: list[DrawnRect],
 ) -> list[RedactionType]:
     """Take the chars that intersected with rectangles, and the rectangles they
     intersected with and group the chars back into words along with the bboxes
@@ -194,7 +184,7 @@ def group_chars_by_rect(
 
     :param chars: The list of character dicts that intersect with rectangles in
     the PDF.
-    :param rectangles: A list of PyMuPDF.Rect objects from the page (aka the
+    :param rectangles: A list of DrawnRect objects from the page (aka the
     redactions).
     :return: A list of dictionaries with keys for the rectangle's BBOX and the
     words underneath it.

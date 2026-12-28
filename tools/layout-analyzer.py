@@ -26,7 +26,7 @@ blue = (0, 0, 1)
 green = (0, 1, 0)
 gray = (0.9, 0.9, 0.9)
 
-for page1 in doc1:
+for page1 in doc1.pages():
     blks = page1.get_text("blocks")  # read text blocks of input page
     # create new page in output with /MediaBox dimensions
     page2 = doc2.new_page(

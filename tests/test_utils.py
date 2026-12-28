@@ -8,9 +8,9 @@ from pathlib import Path
 from unittest import IsolatedAsyncioTestCase, TestCase
 
 import pymupdf
-from pymupdf import Rect
 
 import xray
+from xray.custom_types import DrawnRect
 from xray.pdf_utils import (
     get_bad_redactions,
     get_good_rectangles,
@@ -69,23 +69,13 @@ class RectTest(TestCase):
             self.assertFalse(get_good_rectangles(page))
 
 
-def rectangle_factory(
-    bbox: tuple[float, ...], seqno: int, fill: float
-) -> Rect:
-    """Factory for making little rectangles with extra attributes"""
-    r = Rect(*bbox)
-    r.seqno = seqno
-    r.fill = fill
-    return r
-
-
 class IntersectionTest(TestCase):
     """Do rectangles intersect properly?"""
 
-    rect = rectangle_factory(
+    rect = DrawnRect(
         (1, 1, 2, 2),
         seqno=0,  # All other rectangles are on top!
-        fill=1,
+        fill=(1,),
     )
 
     def test_in_one_of_many(self):
@@ -94,8 +84,8 @@ class IntersectionTest(TestCase):
             intersects(
                 self.rect,
                 [
-                    rectangle_factory((0.5, 0.5, 3, 3), 1, 1),
-                    rectangle_factory((3, 3, 4, 4), 1, 1),
+                    DrawnRect((0.5, 0.5, 3, 3), 1, (1,)),
+                    DrawnRect((3, 3, 4, 4), 1, (1,)),
                 ],
             )
         )
@@ -106,8 +96,8 @@ class IntersectionTest(TestCase):
             intersects(
                 self.rect,
                 [
-                    rectangle_factory((3, 3, 4, 4), 1, 1),
-                    rectangle_factory((4, 4, 5, 5), 1, 1),
+                    DrawnRect((3, 3, 4, 4), 1, (1,)),
+                    DrawnRect((4, 4, 5, 5), 1, (1,)),
                 ],
             )
         )
@@ -118,8 +108,8 @@ class IntersectionTest(TestCase):
             intersects(
                 self.rect,
                 [
-                    rectangle_factory((0.5, 0.5, 3, 3), 1, 1),
-                    rectangle_factory((0.6, 0.6, 4, 4), 1, 1),
+                    DrawnRect((0.5, 0.5, 3, 3), 1, (1,)),
+                    DrawnRect((0.6, 0.6, 4, 4), 1, (1,)),
                 ],
             )
         )
@@ -129,7 +119,7 @@ class IntersectionTest(TestCase):
         self.assertTrue(
             intersects(
                 self.rect,
-                [rectangle_factory((0.5, 0.5, 1.5, 1.5), 1, 1)],
+                [DrawnRect((0.5, 0.5, 1.5, 1.5), 1, (1,))],
             )
         )
 
