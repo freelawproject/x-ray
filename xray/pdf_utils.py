@@ -5,16 +5,16 @@ Utilities for working with PDFs and redactions
 import re
 import typing
 
-import fitz
-from fitz import Page, Rect
+import pymupdf
+from pymupdf import Page, Rect
 
 from .custom_types import CharDictType, RedactionType
 from .text_utils import is_ok_words, is_repeated_chars
 
 # Disable graphics antialiasing for exact rectangle comparisons, but retain
 # normal text antialiasing to avoid expensive monochrome font hinting.
-fitz.TOOLS.set_aa_level(0)
-fitz.mupdf.fz_set_text_aa_level(8)
+pymupdf.TOOLS.set_aa_level(0)
+pymupdf.mupdf.fz_set_text_aa_level(8)
 
 
 def get_good_rectangles(page: Page) -> list[Rect]:
@@ -28,7 +28,7 @@ def get_good_rectangles(page: Page) -> list[Rect]:
     determine if a letter is above or below a rectangle or whether it's the
     same color.
     """
-    drawings = page.get_cdrawings()
+    drawings = page.get_drawings()
     good_rectangles = []
     for drawing in drawings:
         if drawing.get("fill_opacity") is None or drawing["fill_opacity"] != 1:
@@ -44,8 +44,8 @@ def get_good_rectangles(page: Page) -> list[Rect]:
         # rectangles, lines, quads or curves. Each takes the form of a tuple,
         # where the first item is the type for the object, then the rest of the
         # items in the tuple define the object. In the case of rectangles, the
-        # type is "re", and the second item gives its coordinates. Convert only
-        # those items to Rect objects.
+        # type is "re", and the second key is a pymupdf.Rect object. Gather
+        # those here.
         #
         # N.B.: Each _drawing_ also contains a key for "rect" that defines a
         # rectangle around the whole shape. Using that, however, you will get
@@ -61,11 +61,7 @@ def get_good_rectangles(page: Page) -> list[Rect]:
         # say that the letters before and after the redaction are badly
         # redacted. Instead, use the rectangles from the "items" key, which in
         # the above example would yield two rectangles ("re" types).
-        rectangles = [
-            Rect(item[1]).normalize()
-            for item in drawing["items"]
-            if item[0] == "re"
-        ]
+        rectangles = [item[1] for item in drawing["items"] if item[0] == "re"]
 
         for rectangle in rectangles:
             # Give it the sequence number and color of its parent drawing
@@ -87,6 +83,23 @@ def get_good_rectangles(page: Page) -> list[Rect]:
                     rectangle.normalize()
                 good_rectangles.append(rectangle)
     return good_rectangles
+
+
+def get_overlap_area(a: Rect, b: Rect) -> float:
+    """Get the area shared by two rectangles
+
+    This is equivalent to abs(a & b), but much faster. That matters because we
+    compare every character to every rectangle.
+
+    :param a: The first rectangle
+    :param b: The second rectangle
+    :return: The size of the overlap, or 0 if they don't overlap.
+    """
+    width = min(a.x1, b.x1) - max(a.x0, b.x0)
+    height = min(a.y1, b.y1) - max(a.y0, b.y0)
+    if width <= 0 or height <= 0:
+        return 0
+    return width * height
 
 
 def intersects(
@@ -118,19 +131,9 @@ def intersects(
         # Only a later rectangle or one with the same color can hide text.
         if rect.seqno <= text_rect.seqno and rect.fill != text_rect.fill:
             continue
-        # Disjoint rectangles need no intersection geometry.
-        if (
-            text_rect.x0 >= rect.x1
-            or text_rect.x1 <= rect.x0
-            or text_rect.y0 >= rect.y1
-            or text_rect.y1 <= rect.y0
-        ):
-            continue
-        intersecting_area = abs(Rect(text_rect).intersect(rect))
-        if intersecting_area > 0:
-            percent_occluded = intersecting_area / abs(text_rect.get_area())
-            if percent_occluded > occlusion_threshold:
-                return True
+        overlap = get_overlap_area(text_rect, rect)
+        if overlap > 0 and overlap / abs(text_rect) > occlusion_threshold:
+            return True
     return False
 
 
@@ -155,7 +158,7 @@ def get_intersecting_chars(
     for span in spans:
         span_seq_no = span["seqno"]
         span_color = span["color"]
-        span_rect = fitz.Rect(span["bbox"])
+        span_rect = pymupdf.Rect(span["bbox"])
         span_rect.seqno = span_seq_no
         span_rect.fill = span_color
         # A span encloses its characters, so reuse its matching rectangles.
@@ -165,7 +168,7 @@ def get_intersecting_chars(
         if not span_rectangles:
             continue
         for char in span["chars"]:
-            char_rect = fitz.Rect(char[3])
+            char_rect = pymupdf.Rect(char[3])
             char_rect.seqno = span_seq_no
             char_rect.fill = span_color
             if intersects(char_rect, span_rectangles, occlusion_threshold=0.8):
@@ -220,14 +223,13 @@ def group_chars_by_rect(
         }
         remaining_chars = []
         for char in chars:
-            if abs(char["rect"] & rect):
+            if get_overlap_area(char["rect"], rect) > 0:
                 # Assign the character to this rectangle so lower rectangles
                 # do not analyze it again.
                 redaction["text"] += char["c"]
             else:
                 remaining_chars.append(char)
-        # Remove assigned characters without repeated list.remove() searches.
-        chars[:] = remaining_chars
+        chars = remaining_chars
         redactions.append(redaction)
 
     return redactions
@@ -262,11 +264,13 @@ def filter_redactions_by_pixmap(
     redactions: list[RedactionType],
     page: Page,
 ) -> list[RedactionType]:
-    """Keep rectangles whose solid fill matches the page's rendered pixels.
+    """Keep the redactions that render as a single, solid color
 
-    Render the page once, then use each rectangle's rendered alpha mask to
-    compare its fill with the page. Exact pixel equality preserves fractional
-    boundaries without repeatedly rendering the page's text and images.
+    Anything else in the box, like visible text, means it isn't a bad
+    redaction. The page is rendered once, since that's the slow part, and each
+    redaction is then compared to a rendering of just its rectangle. Comparing
+    to a rendered rectangle, instead of checking that the box is one color,
+    avoids false negatives when the rectangle's edges don't align to pixels.
 
     :param redactions: A list of redactions that might be bad
     :param page: The PyMuPDF.Page object where the bad redactions might be
@@ -275,33 +279,43 @@ def filter_redactions_by_pixmap(
     if not redactions:
         return []
 
-    # Match the unrotated coordinates used by the redaction boxes.
+    # Redaction boxes use unrotated coordinates, so undo any page rotation.
     page_rect = page.rect * page.derotation_matrix
-    pixmap = page.get_pixmap(
-        matrix=page.derotation_matrix, colorspace=fitz.csRGB
+    page_pixmap = page.get_pixmap(
+        matrix=page.derotation_matrix, colorspace=pymupdf.csRGB
     )
     bad_redactions = []
-    with fitz.open() as masks:
+    with pymupdf.open() as scratch_pdf:
         for redaction in redactions:
-            if not page_rect.intersects(redaction["bbox"]):
+            visible_rect = page_rect & redaction["bbox"]
+            if visible_rect.is_empty:
+                # It's entirely off the page.
                 continue
 
-            x0, y0, x1, y1 = redaction["bbox"]
-            x = min(max(int((x0 + x1) / 2) - pixmap.x, 0), pixmap.width - 1)
-            y = min(max(int((y0 + y1) / 2) - pixmap.y, 0), pixmap.height - 1)
-            color = tuple(channel / 255 for channel in pixmap.pixel(x, y))
+            # Copy the part of the page that contains the redaction.
+            actual = pymupdf.Pixmap(
+                pymupdf.csRGB, visible_rect.irect & page_pixmap.irect, False
+            )
+            actual.copy(page_pixmap, actual.irect)
+            color = actual.pixel(actual.width // 2, actual.height // 2)
 
-            mask_page = masks.new_page(
+            # Draw the same rectangle by itself, in the color at its center.
+            scratch_page = scratch_pdf.new_page(
                 width=page_rect.width, height=page_rect.height
             )
-            mask_page.draw_rect(redaction["bbox"], color=None, fill=color)
-            rectangle = mask_page.get_pixmap(colorspace=fitz.csRGB, alpha=True)
-            # Mask out pixels the rectangle does not paint. Both images then
-            # contain only its exact rendered footprint, including boundaries.
-            mask = fitz.Pixmap(None, rectangle)
-            masked = fitz.Pixmap(pixmap, mask)
-            # Compare buffers in C while copying only one of the pixmaps.
-            if bytearray(masked.samples_mv) == rectangle.samples_mv:
+            scratch_page.draw_rect(
+                redaction["bbox"],
+                color=None,
+                fill=[channel / 255 for channel in color],
+            )
+            expected = scratch_page.get_pixmap(
+                colorspace=pymupdf.csRGB, clip=actual.irect, alpha=True
+            )
+
+            # Ignore any pixels at the edges that the rectangle doesn't paint.
+            mask = pymupdf.Pixmap(None, expected)
+            masked = pymupdf.Pixmap(actual, mask)
+            if masked.samples == expected.samples:
                 bad_redactions.append(redaction)
     return bad_redactions
 

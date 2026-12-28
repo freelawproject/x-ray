@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
@@ -834,7 +834,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "httpx2", extras = ["http2"], specifier = ">=2.13.1" },
-    { name = "pymupdf", specifier = ">=1.28.2" },
+    { name = "pymupdf", specifier = "==1.28.2" },
 ]
 
 [package.metadata.requires-dev]

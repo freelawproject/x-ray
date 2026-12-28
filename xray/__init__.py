@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import httpx2
-from fitz import Document
+from pymupdf import Document
 
 from .custom_types import PdfRedactionsDict
 from .pdf_utils import get_bad_redactions

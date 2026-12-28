@@ -34,7 +34,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "PyMuPDF>=1.28.2",
+    "PyMuPDF==1.28.2",
     "httpx2[http2]>=2.13.1",
 ]
 

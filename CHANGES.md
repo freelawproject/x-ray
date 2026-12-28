@@ -8,10 +8,10 @@
 
  - Removed the old contributor license agreement form. The README now says
    that the agreement is signed online through the CLA Assistant bot.
- - Upgrade PyMuPDF and reuse page renders for exact redaction checks.
- - Speed up text rendering, rectangle matching, character grouping, and pixel
-   comparisons.
- - Update dependencies and development tools.
+ - Upgraded PyMuPDF to version 1.28.2, and import it as `pymupdf` since the
+   `fitz` name is deprecated.
+ - Sped up redaction checks, particularly on pages with many rectangles.
+ - Updated dependencies and development tools.
 
 ## Current Version
 

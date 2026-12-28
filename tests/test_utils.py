@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase, TestCase
 
-import fitz
-from fitz import Rect
+import pymupdf
+from pymupdf import Rect
 
 import xray
 from xray.pdf_utils import (
@@ -58,13 +58,13 @@ class RectTest(TestCase):
             root_path / "rectangles_yes_2.pdf",
         )
         for path in paths:
-            with fitz.open(path) as pdf, self.subTest(f"{path=}"):
+            with pymupdf.open(path) as pdf, self.subTest(f"{path=}"):
                 page = pdf[0]
                 self.assertTrue(get_good_rectangles(page))
 
     def test_we_do_not_find_rectangles_when_we_should_not(self):
         path = root_path / "rectangles_no.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             self.assertFalse(get_good_rectangles(page))
 
@@ -139,21 +139,21 @@ class OcclusionTest(IsolatedAsyncioTestCase):
 
     def test_finding_bad_redactions(self):
         path = root_path / "rectangles_yes.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             chars = get_intersecting_chars(page, get_good_rectangles(page))
         self.assertEqual(len(chars), 64)
 
     def test_cross_hatches_are_ok(self):
         path = root_path / "bad_cross_hatched_redactions.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             chars = get_intersecting_chars(page, get_good_rectangles(page))
         self.assertEqual(len(chars), 639)
 
     def test_ignoring_partial_occlusions(self):
         path = root_path / "partial_intersections_ok.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             chars = get_intersecting_chars(page, get_good_rectangles(page))
         self.assertEqual(len(chars), 0)
@@ -199,7 +199,7 @@ class OcclusionTest(IsolatedAsyncioTestCase):
         for path in paths:
             path = root_path / path
             with self.subTest(f"{path=}"):
-                with fitz.open(path) as pdf:
+                with pymupdf.open(path) as pdf:
                     page = pdf[0]
                     chars = get_bad_redactions(page)
                 self.assertEqual(
@@ -207,6 +207,35 @@ class OcclusionTest(IsolatedAsyncioTestCase):
                     0,
                     msg=f"Got bad redaction when no redaction present: {chars}",
                 )
+
+
+class RenderedRedactionTest(TestCase):
+    """Do we compare redactions to the rendered page properly?"""
+
+    def make_pdf(self, rotation: int, text_on_top: bool) -> bytes:
+        """Make a PDF with a rectangle that isn't aligned to whole pixels"""
+        with pymupdf.open() as pdf:
+            page = pdf.new_page()
+            page.insert_text((103, 112), "Secret", fontsize=10)
+            page.draw_rect(
+                (100.3, 100.3, 160.3, 116.3), color=None, fill=(0, 0, 0)
+            )
+            if text_on_top:
+                page.insert_text(
+                    (103, 112), "Visible", fontsize=10, color=(1, 1, 1)
+                )
+            page.set_rotation(rotation)
+            return pdf.tobytes()
+
+    def test_rotated_pages(self):
+        """Do we handle bad and OK redactions, regardless of rotation?"""
+        for rotation in (0, 90, 180, 270):
+            for text_on_top, expected in ((False, ["Secret"]), (True, [])):
+                with self.subTest(rotation=rotation, text_on_top=text_on_top):
+                    data = self.make_pdf(rotation, text_on_top)
+                    with pymupdf.open(stream=data, filetype="pdf") as pdf:
+                        redactions = get_bad_redactions(pdf[0])
+                    self.assertEqual([r["text"] for r in redactions], expected)
 
 
 class InspectApiTest(IsolatedAsyncioTestCase):
@@ -237,7 +266,7 @@ class IntegrationTest(IsolatedAsyncioTestCase):
     path = root_path / "rectangles_yes.pdf"
 
     def test_bad_redactions_on_single_page(self):
-        with fitz.open(self.path) as pdf:
+        with pymupdf.open(self.path) as pdf:
             page = pdf[0]
             bad_redactions = get_bad_redactions(page)
         expected_bad_redaction_count = 3

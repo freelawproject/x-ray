@@ -2,7 +2,7 @@
 
 from typing import TypedDict
 
-from fitz import Rect
+from pymupdf import Rect
 
 
 class RedactionType(TypedDict):
