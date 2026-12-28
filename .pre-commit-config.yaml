@@ -3,6 +3,9 @@
 exclude: migrations
 ci:
   autoupdate_schedule: quarterly
+  # pyrefly needs uv and the project's dependencies, which pre-commit.ci
+  # doesn't provide; the Lint workflow runs it instead.
+  skip: [pyrefly]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
