@@ -6,6 +6,12 @@
 
 ## Upcoming Changes
 
+ - N/A
+
+## Current Version
+
+### v1.0.0, 2026-12-28
+
  - Fix bad redactions being missed on rotated pages.
  - Removed the old contributor license agreement form. The README now says
    that the agreement is signed online through the CLA Assistant bot.
@@ -17,12 +23,6 @@
  - Fix bad redactions being missed when text is stretched horizontally.
  - Sped up redaction checks, particularly on pages with many rectangles.
  - Updated dependencies and development tools.
-
-## Current Version
-
-### v1.0.0
-
--
 
 ## Past Versions
 
