@@ -1,6 +1,4 @@
-"""
-Utilities for working with PDFs and redactions
-"""
+"""Utilities for working with PDFs and redactions."""
 
 import re
 import typing
@@ -92,7 +90,7 @@ def get_good_rectangles(page: Page) -> list[DrawnRect]:
 
 
 def get_overlap_area(a: Rect, b: Rect) -> float:
-    """Get the area shared by two rectangles
+    """Get the area shared by two rectangles.
 
     This is equivalent to abs(a & b), but much faster. That matters because we
     compare every character to every rectangle.
@@ -113,7 +111,7 @@ def intersects(
     rectangles: list[DrawnRect],
     occlusion_threshold: float = 0.0,
 ) -> bool:
-    """Determine if a rectangle intersects is occluded by a list of others
+    """Determine if a rectangle intersects is occluded by a list of others.
 
     :param text_rect: The rectangle around the text to check for intersections.
     :param rectangles: A list of rectangles to check for intersections.
@@ -138,7 +136,7 @@ def intersects(
 def get_intersecting_chars(
     page: Page, rectangles: list[DrawnRect]
 ) -> list[CharDictType]:
-    """Get the chars that are occluded by the rectangles
+    """Get the chars that are occluded by the rectangles.
 
     First match each span to its rectangles, then check its characters
     against only those rectangles.
@@ -179,12 +177,9 @@ def group_chars_by_rect(
     chars: list[CharDictType],
     rectangles: list[DrawnRect],
 ) -> list[RedactionType]:
-    """Take the chars that intersected with rectangles, and the rectangles they
-    intersected with and group the chars back into words along with the bboxes
-    of the rectangles they intersected with.
+    """Take the chars that intersected with rectangles, and the rectangles they intersected with and group the chars back into words along with the bboxes of the rectangles they intersected with.
 
-    If a char intersects with more than one rectangle, only include it as part
-    of the rectangle with the highest sequence number.
+    If a char intersects with more than one rectangle, only include it as part of the rectangle with the highest sequence number.
 
     :param chars: The list of character dicts that intersect with rectangles in
     the PDF.
@@ -258,7 +253,7 @@ def filter_redactions_by_pixmap(
     redactions: list[RedactionType],
     page: Page,
 ) -> list[RedactionType]:
-    """Keep the redactions that render as a single, solid color
+    """Keep the redactions that render as a single, solid color.
 
     Anything else in the box, like visible text, means it isn't a bad
     redaction. The page is rendered once, since that's the slow part, and each
@@ -330,7 +325,7 @@ def filter_redactions_by_pixmap(
 
 
 def get_bad_redactions(page: Page) -> list[RedactionType]:
-    """Get the bad redactions for a page from a PDF
+    """Get the bad redactions for a page from a PDF.
 
     :param: page: The PyMuPDF.Page from a PDF
     :returns: A list of char objects that are under the rectangles. Each is a
@@ -340,5 +335,4 @@ def get_bad_redactions(page: Page) -> list[RedactionType]:
     intersecting_chars = get_intersecting_chars(page, good_rectangles)
     redactions = group_chars_by_rect(intersecting_chars, good_rectangles)
     bad_redactions = filter_redactions_by_text(redactions)
-    bad_redactions = filter_redactions_by_pixmap(bad_redactions, page)
-    return bad_redactions
+    return filter_redactions_by_pixmap(bad_redactions, page)

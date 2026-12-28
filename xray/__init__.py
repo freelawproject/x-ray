@@ -1,6 +1,4 @@
-"""
-Find bad redactions.
-"""
+"""Find bad redactions."""
 
 import json
 import sys
@@ -15,8 +13,7 @@ from .text_utils import check_if_all_dates
 
 
 async def inspect(file: str | bytes | Path) -> PdfRedactionsDict:
-    """
-    Inspect a file for bad redactions and return a Dict with their info
+    """Inspect a file for bad redactions and return a Dict with their info.
 
     URL downloads are asynchronous; PDF analysis runs synchronously.
 

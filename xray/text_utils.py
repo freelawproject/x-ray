@@ -1,4 +1,4 @@
-"""Tools for working with text strings"""
+"""Tools for working with text strings."""
 
 import re
 
@@ -22,7 +22,7 @@ def is_repeated_chars(text: str) -> bool:
 
 
 def is_ok_words(text: str) -> bool:
-    """Check if the redaction is one of several words that are OK
+    """Check if the redaction is one of several words that are OK.
 
     :param text: A string to check
     :returns: True if it's an OK word, else False
@@ -39,7 +39,7 @@ def is_ok_words(text: str) -> bool:
 
 
 def check_if_all_dates(redactions: PdfRedactionsDict) -> PdfRedactionsDict:
-    """Check if every redaction in a doc is a date
+    """Check if every redaction in a doc is a date.
 
     :param redactions: The PDF redaction dict for an entire document
     :returns: The redaction list that was passed in, or an empty list if they

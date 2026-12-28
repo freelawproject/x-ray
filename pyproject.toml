@@ -62,35 +62,3 @@ dev = [
 [tool.setuptools]
 packages = [ "xray" ]
 
-[tool.ruff]
-line-length = 79
-lint.select = [
-  # flake8-bugbear
-  "B",
-  # flake8-comprehensions
-  "C4",
-  # pycodestyle
-  "E",
-  # Pyflakes errors
-  "F",
-  # isort
-  "I",
-  # flake8-simplify
-  "SIM",
-  # flake8-tidy-imports
-  "TID",
-  # pyupgrade
-  "UP",
-  # Pyflakes warnings
-  "W",
-]
-lint.ignore = [
-  # flake8-bugbear opinionated rules
-  "B9",
-  # line-too-long
-  "E501",
-  # suppressible-exception
-  "SIM105",
-  # if-else-block-instead-of-if-exp
-  "SIM108",
-]

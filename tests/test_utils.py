@@ -1,8 +1,5 @@
-"""
-X-Ray Tests
-"""
+"""X-Ray Tests."""
 
-import os
 import unittest
 from pathlib import Path
 from unittest import IsolatedAsyncioTestCase, TestCase, mock
@@ -26,6 +23,7 @@ class TextTest(TestCase):
     """Do our text tools work properly?"""
 
     def test_valid_date_only_checks(self):
+        """Test date detection."""
         actual_dates = (
             "12/13/21",
             "12/14/2111",
@@ -38,6 +36,7 @@ class TextTest(TestCase):
                 self.assertTrue(looks_like_a_date(d))
 
     def test_invalid_date_only_checks(self):
+        """Test invalid date detection."""
         not_dates = (
             "111/11/11",
             "asdf-",
@@ -53,6 +52,7 @@ class RectTest(TestCase):
     """Do our rectangle-finding utilities work properly?"""
 
     def test_we_find_rectangles_when_we_should(self):
+        """Do we find rectangles we should?"""
         paths = (
             root_path / "rectangles_yes.pdf",
             root_path / "rectangles_yes_2.pdf",
@@ -63,6 +63,7 @@ class RectTest(TestCase):
                 self.assertTrue(get_good_rectangles(page))
 
     def test_we_do_not_find_rectangles_when_we_should_not(self):
+        """Do we not find rectangles we shouldn't?"""
         path = root_path / "rectangles_no.pdf"
         with pymupdf.open(path) as pdf:
             page = pdf[0]
@@ -128,6 +129,7 @@ class OcclusionTest(IsolatedAsyncioTestCase):
     """Can we get a list of bad redactions?"""
 
     def test_finding_bad_redactions(self):
+        """Do we find bad redactions?"""
         path = root_path / "rectangles_yes.pdf"
         with pymupdf.open(path) as pdf:
             page = pdf[0]
@@ -135,6 +137,7 @@ class OcclusionTest(IsolatedAsyncioTestCase):
         self.assertEqual(len(chars), 64)
 
     def test_cross_hatches_are_ok(self):
+        """Are cross hatched redactions ok?"""
         path = root_path / "bad_cross_hatched_redactions.pdf"
         with pymupdf.open(path) as pdf:
             page = pdf[0]
@@ -142,6 +145,7 @@ class OcclusionTest(IsolatedAsyncioTestCase):
         self.assertEqual(len(chars), 639)
 
     def test_ignoring_partial_occlusions(self):
+        """Do we ignore partial occlusions?"""
         path = root_path / "partial_intersections_ok.pdf"
         with pymupdf.open(path) as pdf:
             page = pdf[0]
@@ -171,9 +175,7 @@ class OcclusionTest(IsolatedAsyncioTestCase):
         )
 
     def test_text_on_rectangles_ok(self):
-        """Is text on top of an opaque rectangles, wrongly marked as a bad
-        redaction?
-        """
+        """Is text on top of an opaque rectangles, wrongly marked as a bad redaction?"""
         # Files selected randomly. Each is numbered sequentially. The number
         # represents the page number from the original doc that these are
         # sampled from.
@@ -256,18 +258,20 @@ class InspectApiTest(IsolatedAsyncioTestCase):
     """Does the API of the inspect method work properly?"""
 
     async def test_inspect_works_with_path_or_str(self):
+        """Does inspect work with a path or a string?"""
         path_str = "rectangles_yes.pdf"
         paths = (
             root_path / path_str,
-            os.path.join(str(root_path), path_str),
+            str(root_path / path_str),
         )
         for path in paths:
             redactions = await xray.inspect(path)
             self.assertTrue(redactions)
 
     async def test_inspect_works_with_bytes(self):
+        """Does inspect work with bytes?"""
         path = root_path / "rectangles_yes.pdf"
-        with open(path, "rb") as f:
+        with path.open("rb") as f:
             data = f.read()
 
         redactions = await xray.inspect(data)
@@ -280,6 +284,7 @@ class IntegrationTest(IsolatedAsyncioTestCase):
     path = root_path / "rectangles_yes.pdf"
 
     def test_bad_redactions_on_single_page(self):
+        """Do we detect all bad redactions on a single page?"""
         with pymupdf.open(self.path) as pdf:
             page = pdf[0]
             bad_redactions = get_bad_redactions(page)
@@ -294,6 +299,7 @@ class IntegrationTest(IsolatedAsyncioTestCase):
         )
 
     async def test_inspect_method_on_a_filepath(self):
+        """Does inspect work on a filepath?"""
         redactions = await xray.inspect(self.path)
         self.assertEqual(len(redactions[1]), 3)
 
@@ -412,6 +418,7 @@ class IntegrationTest(IsolatedAsyncioTestCase):
         )
 
     async def test_ok_words_not_redacted(self):
+        """Do ok words count as redactions?"""
         path = root_path / "ok_words.pdf"
         redactions = await xray.inspect(path)
         self.assertEqual(
@@ -421,6 +428,7 @@ class IntegrationTest(IsolatedAsyncioTestCase):
         )
 
     async def test_multiline_redaction(self):
+        """Do we correctly handle multiline redactions?"""
         path = root_path / "multi_line_redaction_ok.pdf"
         redactions = await xray.inspect(path)
         self.assertEqual(
