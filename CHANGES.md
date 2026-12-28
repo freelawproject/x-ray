@@ -6,6 +6,7 @@
 
 ## Upcoming Changes
 
+ - Fix bad redactions being missed on rotated pages.
  - Removed the old contributor license agreement form. The README now says
    that the agreement is signed online through the CLA Assistant bot.
  - Upgraded PyMuPDF to version 1.28.2, and import it as `pymupdf` since the

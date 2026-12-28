@@ -212,30 +212,21 @@ class OcclusionTest(IsolatedAsyncioTestCase):
 class RenderedRedactionTest(TestCase):
     """Do we compare redactions to the rendered page properly?"""
 
-    def make_pdf(self, rotation: int, text_on_top: bool) -> bytes:
-        """Make a PDF with a rectangle that isn't aligned to whole pixels"""
-        with pymupdf.open() as pdf:
-            page = pdf.new_page()
-            page.insert_text((103, 112), "Secret", fontsize=10)
-            page.draw_rect(
-                (100.3, 100.3, 160.3, 116.3), color=None, fill=(0, 0, 0)
-            )
-            if text_on_top:
-                page.insert_text(
-                    (103, 112), "Visible", fontsize=10, color=(1, 1, 1)
+    def test_rectangle_not_aligned_to_pixels(self):
+        """Do we handle rectangles with edges that fall between pixels?"""
+        for text_on_top, expected in ((False, ["Secret"]), (True, [])):
+            with self.subTest(text_on_top=text_on_top), pymupdf.open() as pdf:
+                page = pdf.new_page()
+                page.insert_text((103, 112), "Secret", fontsize=10)
+                page.draw_rect(
+                    (100.3, 100.3, 160.3, 116.3), color=None, fill=(0, 0, 0)
                 )
-            page.set_rotation(rotation)
-            return pdf.tobytes()
-
-    def test_rotated_pages(self):
-        """Do we handle bad and OK redactions, regardless of rotation?"""
-        for rotation in (0, 90, 180, 270):
-            for text_on_top, expected in ((False, ["Secret"]), (True, [])):
-                with self.subTest(rotation=rotation, text_on_top=text_on_top):
-                    data = self.make_pdf(rotation, text_on_top)
-                    with pymupdf.open(stream=data, filetype="pdf") as pdf:
-                        redactions = get_bad_redactions(pdf[0])
-                    self.assertEqual([r["text"] for r in redactions], expected)
+                if text_on_top:
+                    page.insert_text(
+                        (103, 112), "Visible", fontsize=10, color=(1, 1, 1)
+                    )
+                redactions = get_bad_redactions(page)
+                self.assertEqual([r["text"] for r in redactions], expected)
 
 
 class InspectApiTest(IsolatedAsyncioTestCase):
@@ -282,6 +273,16 @@ class IntegrationTest(IsolatedAsyncioTestCase):
     async def test_inspect_method_on_a_filepath(self):
         redactions = await xray.inspect(self.path)
         self.assertEqual(len(redactions[1]), 3)
+
+    async def test_bad_redactions_on_rotated_pages(self):
+        """Do we find the same bad redactions when a page is rotated?"""
+        expected = await xray.inspect(self.path)
+        for rotation in (90, 180, 270):
+            with self.subTest(rotation=rotation):
+                with pymupdf.open(self.path) as pdf:
+                    pdf[0].set_rotation(rotation)
+                    data = pdf.tobytes()
+                self.assertEqual(await xray.inspect(data), expected)
 
     async def test_tricky_rectangles(self):
         """Check that tricky PDFs don't create false positives.
