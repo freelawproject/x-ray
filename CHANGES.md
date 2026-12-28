@@ -6,6 +6,8 @@
 
 ## Upcoming Changes
 
+ - Removed the old contributor license agreement form. The README now says
+   that the agreement is signed online through the CLA Assistant bot.
  - Upgrade PyMuPDF and reuse page renders for exact redaction checks.
  - Speed up text rendering, rectangle matching, character grouping, and pixel
    comparisons.
@@ -13,7 +15,13 @@
 
 ## Current Version
 
-### v0.4.0
+### v1.0.0
+
+-
+
+## Past Versions
+
+### v0.4.0, 2026-10-14
 
  - Breaking change: direct calls to `xray.inspect()` and `xray.cli()`
    now require `await`.
@@ -22,8 +30,6 @@
  - Update development dependencies, pre-commit hooks, and GitHub Actions.
  - Added support for Python 3.15.
  - Dropped support for Python 3.10.
-
-## Past Versions
 
 ### v0.3.6, 2025-12-24
 
