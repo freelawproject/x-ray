@@ -222,10 +222,6 @@ class RenderedRedactionTest(TestCase):
 class StretchedTextTest(TestCase):
     """Do we find bad redactions when text is stretched?"""
 
-    @unittest.skipIf(
-        pymupdf.pymupdf_version_tuple < (2, 1),
-        "PyMuPDF 2.1 fixed the height of stretched characters",
-    )
     def test_horizontally_stretched_text(self):
         """Do we find text that's three times wider than normal?"""
         with pymupdf.open() as pdf:
