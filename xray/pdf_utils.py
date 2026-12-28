@@ -266,7 +266,8 @@ def filter_redactions_by_pixmap(
             # Use gray for simplicity and speed, though this risks missing a
             # bad redaction.
             colorspace=fitz.csRGB,
-            clip=fitz.Rect(redaction["bbox"]),
+            # The bbox ignores page rotation, but the clip must include it.
+            clip=fitz.Rect(redaction["bbox"]) * page.rotation_matrix,
         )
         if not pixmap.is_unicolor:
             # There's some degree of variation in the colors of the pixels.
