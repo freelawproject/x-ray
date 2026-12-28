@@ -18,6 +18,8 @@ repos:
      - id: debug-statements
      - id: detect-private-key
      - id: end-of-file-fixer
+       # pyrefly writes its baseline without a trailing newline
+       exclude: ^\.pyrefly-baseline\.json$
      - id: fix-byte-order-marker
      - id: trailing-whitespace
        args: [--markdown-linebreak-ext=md]
