@@ -22,12 +22,15 @@ MAX_PAGE_PIXELS = 25_000_000
 def get_good_rectangles(page: Page) -> list[DrawnRect]:
     """Find rectangles in the PDFs that might be redactions.
 
-    :param page: The PyMuPDF Page to look for rectangles within.
-    :returns A list of DrawnRect objects for each non-white, fully opaque
-    rectangle that's big enough to be a possible redaction. If none, returns
-    an empty list. Each has the sequence number and fill color of its parent
-    drawing. This allows us to later determine if a letter is above or below a
-    rectangle or whether it's the same color.
+    Arguments:
+        page: The PyMuPDF Page to look for rectangles within.
+
+    Returns:
+        A list of DrawnRect objects for each non-white, fully opaque
+        rectangle that's big enough to be a possible redaction. If none, returns
+        an empty list. Each has the sequence number and fill color of its parent
+        drawing. This allows us to later determine if a letter is above or below a
+        rectangle or whether it's the same color.
     """
     drawings = page.get_drawings()
     good_rectangles = []
@@ -95,9 +98,12 @@ def get_overlap_area(a: Rect, b: Rect) -> float:
     This is equivalent to abs(a & b), but much faster. That matters because we
     compare every character to every rectangle.
 
-    :param a: The first rectangle
-    :param b: The second rectangle
-    :return: The size of the overlap, or 0 if they don't overlap.
+    Arguments:
+        a: The first rectangle
+        b: The second rectangle
+
+    Returns:
+        The size of the overlap, or 0 if they don't overlap.
     """
     width = min(a.x1, b.x1) - max(a.x0, b.x0)
     height = min(a.y1, b.y1) - max(a.y0, b.y0)
@@ -113,15 +119,17 @@ def intersects(
 ) -> bool:
     """Determine if a rectangle intersects is occluded by a list of others.
 
-    :param text_rect: The rectangle around the text to check for intersections.
-    :param rectangles: A list of rectangles to check for intersections.
-    :param occlusion_threshold: How much the rectangle must be occluded by at
-    least one of the rectangles for it to be considered an intersection, as a
-    percentage. E.g., 1.0 means that the bbox must be fully occluded, 0.10
-    means it must be 10% occluded. The default, 0.0, means they must intersect
-    at least a little.
-    :return True if any part of the bbox intersects with any of the rectangles,
-    else False.
+    Arguments:
+        text_rect: The rectangle around the text to check for intersections.
+        rectangles: A list of rectangles to check for intersections.
+        occlusion_threshold: How much the rectangle must be occluded by at
+            least one of the rectangles for it to be considered an intersection, as a
+            percentage. E.g., 1.0 means that the bbox must be fully occluded, 0.10
+            means it must be 10% occluded. The default, 0.0, means they must intersect
+            at least a little.
+
+    Returns:
+        True if any part of the bbox intersects with any of the rectangles, else False.
     """
     for rect in rectangles:
         # Only a later rectangle or one with the same color can hide text.
@@ -141,10 +149,13 @@ def get_intersecting_chars(
     First match each span to its rectangles, then check its characters
     against only those rectangles.
 
-    :param page: The PyMuPDF.Page object to inspect
-    :param rectangles: A list of DrawnRect objects from the page (aka the
-    redactions).
-    :return A list of characters that are under the rectangles
+    Arguments:
+        page: The PyMuPDF.Page object to inspect
+        rectangles: A list of DrawnRect objects from the page (aka the
+            redactions).
+
+    Returns:
+        A list of characters that are under the rectangles
     """
     if len(rectangles) == 0:
         return []
@@ -181,12 +192,15 @@ def group_chars_by_rect(
 
     If a char intersects with more than one rectangle, only include it as part of the rectangle with the highest sequence number.
 
-    :param chars: The list of character dicts that intersect with rectangles in
-    the PDF.
-    :param rectangles: A list of DrawnRect objects from the page (aka the
-    redactions).
-    :return: A list of dictionaries with keys for the rectangle's BBOX and the
-    words underneath it.
+    Arguments:
+        chars: The list of character dicts that intersect with rectangles in
+            the PDF.
+        rectangles: A list of DrawnRect objects from the page (aka the
+            redactions).
+
+    Returns:
+        A list of dictionaries with keys for the rectangle's BBOX and the
+            words underneath it.
     """
     # A problem that we must deal with is stacked rectangles. Imagine a stack
     # of stuff like so:
@@ -230,8 +244,11 @@ def filter_redactions_by_text(
 ) -> list[RedactionType]:
     """Filter out redactions that are not actually bad.
 
-    :param redactions: A list of redactions that might be bad
-    :return: A (hopefully) smaller list of redactions
+    Arguments:
+        redactions: A list of redactions that might be bad
+
+    Returns:
+        A (hopefully) smaller list of redactions
     """
     # Isn't just repeated text like XXXX
     redactions = filter(lambda r: not is_repeated_chars(r["text"]), redactions)
@@ -264,9 +281,12 @@ def filter_redactions_by_pixmap(
     To limit memory use, huge pages aren't rendered all at once. Instead, only
     the area around each redaction is.
 
-    :param redactions: A list of redactions that might be bad
-    :param page: The PyMuPDF.Page object where the bad redactions might be
-    :return: The redactions, if they are valid
+    Arguments:
+        redactions: A list of redactions that might be bad
+        page: The PyMuPDF.Page object where the bad redactions might be
+
+    Returns:
+        The redactions, if they are valid
     """
     if not redactions:
         return []
@@ -327,9 +347,12 @@ def filter_redactions_by_pixmap(
 def get_bad_redactions(page: Page) -> list[RedactionType]:
     """Get the bad redactions for a page from a PDF.
 
-    :param: page: The PyMuPDF.Page from a PDF
-    :returns: A list of char objects that are under the rectangles. Each is a
-    dict that has an origin, bbox, and a character.
+    Arguments:
+        page: The PyMuPDF.Page from a PDF
+
+    Returns:
+        A list of char objects that are under the rectangles. Each is a
+            dict that has an origin, bbox, and a character.
     """
     good_rectangles = get_good_rectangles(page)
     intersecting_chars = get_intersecting_chars(page, good_rectangles)

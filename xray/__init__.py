@@ -17,11 +17,14 @@ async def inspect(file: str | bytes | Path) -> PdfRedactionsDict:
 
     URL downloads are asynchronous; PDF analysis runs synchronously.
 
-    :file: The PDF to process, as bytes if you have the file in memory (useful
-    if it's coming from the network), as a unicode string if you know the
-    path to the file on your local disk, or as a pathlib.Path object.
-    :return: A dict with the bad redaction information. If no bad redactions
-    are found, returns an empty dict.
+    Arguments:
+        file: The PDF to process, as bytes if you have the file in memory (useful
+            if it's coming from the network), as a unicode string if you know the
+            path to the file on your local disk, or as a pathlib.Path object.
+
+    Returns:
+        A dict with the bad redaction information. If no bad redactions
+            are found, returns an empty dict.
     """
     if isinstance(file, str) and file.startswith("https://"):
         async with httpx2.AsyncClient(

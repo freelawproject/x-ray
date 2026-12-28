@@ -11,8 +11,11 @@ def is_repeated_chars(text: str) -> bool:
     This often indicates something like XXXXXXXX under the redaction or a bunch
     of space, etc.
 
-    :param text: A string to check
-    :returns: True if only repeated characters, else False
+    Arguments:
+        text: A string to check
+
+    Returns:
+        True if only repeated characters, else False
     """
     if len(text) <= 1:
         return False
@@ -41,9 +44,12 @@ def is_ok_words(text: str) -> bool:
 def check_if_all_dates(redactions: PdfRedactionsDict) -> PdfRedactionsDict:
     """Check if every redaction in a doc is a date.
 
-    :param redactions: The PDF redaction dict for an entire document
-    :returns: The redaction list that was passed in, or an empty list if they
-    are all dates.
+    Arguments:
+        redactions: The PDF redaction dict for an entire document
+
+    Returns:
+        The redaction list that was passed in, or an empty list if they
+            are all dates.
     """
     redaction_list: list[RedactionType]
     for redaction_list in redactions.values():
@@ -58,8 +64,11 @@ def check_if_all_dates(redactions: PdfRedactionsDict) -> PdfRedactionsDict:
 def looks_like_a_date(text: str) -> bool:
     """Is the redaction, in its entirety, a date?
 
-    :param text: The text found under the redaction
-    :returns True if it's a date, else False
+    Arguments:
+        text: The text found under the redaction
+
+    Returns:
+        True if it's a date, else False
     """
     text = re.sub(r"[0-3]?\d[/\-][0-3]?\d[/\-]\d{2,4}", "", text)
     return len(text) == 0
