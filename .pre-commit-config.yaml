@@ -3,6 +3,9 @@
 exclude: migrations
 ci:
   autoupdate_schedule: quarterly
+  # pyrefly needs uv and the project's dependencies, which pre-commit.ci
+  # doesn't provide; the Lint workflow runs it instead.
+  skip: [pyrefly]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -18,6 +21,8 @@ repos:
      - id: debug-statements
      - id: detect-private-key
      - id: end-of-file-fixer
+       # pyrefly writes its baseline without a trailing newline
+       exclude: ^\.pyrefly-baseline\.json$
      - id: fix-byte-order-marker
      - id: trailing-whitespace
        args: [--markdown-linebreak-ext=md]
@@ -28,3 +33,12 @@ repos:
       - id: ruff-check
         args: [ --fix ]
       - id: ruff-format
+
+  - repo: local
+    hooks:
+    - id: pyrefly
+      name: pyrefly
+      entry: uv run pyrefly check --prune-baseline
+      language: system
+      pass_filenames: false
+      files: '(\.py$|^pyrefly\.toml$|^\.pyrefly-baseline\.json$)'

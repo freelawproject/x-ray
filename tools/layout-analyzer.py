@@ -1,6 +1,7 @@
-"""
-Utility
+"""Utility.
+
 --------
+
 Read a document and create a PDF showing the original page layout.
 Useful mainly for PDFs where /CropBox is not equal to /Mediabox and / or
 when image and text locations should be shown.

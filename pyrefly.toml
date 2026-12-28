@@ -1,0 +1,18 @@
+project-includes = ["xray", "tests", "tools"]
+
+preset = "strict"
+
+python-version = "3.11"
+
+baseline = ".pyrefly-baseline.json"
+
+baseline-matching-mode = "column-ordered"
+
+check-unannotated-defs = true
+infer-return-types = "checked"
+
+[errors]
+non-exhaustive-match = "error"
+non-exhaustive-match-open-type = "error"
+redundant-condition = "error"
+implicit-any = "error"

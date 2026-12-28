@@ -1,0 +1,19 @@
+{
+  "min_severity": "error",
+  "errors": [
+    {
+      "column": 67,
+      "path": "tests/test_utils.py",
+      "name": "implicit-any-empty-container",
+      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`",
+      "severity": "error"
+    },
+    {
+      "column": 15,
+      "path": "xray/__init__.py",
+      "name": "implicit-any-parameter",
+      "concise_description": "`cli` is missing an annotation for parameter `args`",
+      "severity": "error"
+    }
+  ]
+}
