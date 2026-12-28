@@ -278,6 +278,25 @@ def filter_redactions_by_pixmap(
     return bad_redactions
 
 
+def _text_in_quad(page: Page, quad: fitz.Rect) -> str:
+    """Return the text whose characters have their center inside quad."""
+    lines = []
+    raw = page.get_text("rawdict", clip=quad)
+    for block in raw.get("blocks", []):
+        for line in block.get("lines", []):
+            chars = []
+            for span in line.get("spans", []):
+                for char in span.get("chars", []):
+                    x0, y0, x1, y1 = char["bbox"]
+                    center = fitz.Point((x0 + x1) / 2, (y0 + y1) / 2)
+                    if center in quad:
+                        chars.append(char["c"])
+            line_text = " ".join("".join(chars).split())
+            if line_text:
+                lines.append(line_text)
+    return " ".join(lines)
+
+
 def get_unapplied_redact_annotations(page: Page) -> list[RedactionType]:
     """Find Redact annotations that haven't been applied.
 
@@ -301,36 +320,32 @@ def get_unapplied_redact_annotations(page: Page) -> list[RedactionType]:
         # Read the marked regions (QuadPoints) when there are any. The
         # annotation's Rect can be larger than they are, and for a mark that
         # spans lines it is the box around all of them, so clipping to it
-        # picks up text that was never marked. get_text(clip=...) keeps every
-        # character that touches the clip, so use the middle of each quad's
-        # height: text on the same line crosses it, text on the next line does
-        # not.
+        # picks up text that was never marked. A character belongs to a quad
+        # when its center lies inside it: a neighbouring line only touches the
+        # quad's edge, and a quad drawn over several lines keeps all of them.
         vertices = annot.vertices or []
         quads = [
             fitz.Quad(vertices[i : i + 4]).rect
             for i in range(0, len(vertices) - 3, 4)
         ]
+        quads = [q for q in quads if not (q & page.rect).is_empty]
+        text = ""
         if quads:
-            regions = []
-            for q in quads:
-                margin = q.height * 0.3
-                regions.append(
-                    fitz.Rect(q.x0, q.y0 + margin, q.x1, q.y1 - margin)
-                    & page.rect
-                )
+            text = " ".join(
+                t for t in (_text_in_quad(page, q) for q in quads) if t
+            )
+        if text:
             bbox_rect = fitz.Rect(quads[0])
             for q in quads[1:]:
                 bbox_rect |= q
             visible_rect = bbox_rect & page.rect
         else:
+            # No QuadPoints, or none that hold text (some tools write them
+            # wrongly): fall back to the annotation's Rect rather than drop a
+            # mark whose text is still readable.
             visible_rect = annot_rect & page.rect
-            regions = [visible_rect]
+            text = " ".join(page.get_text("text", clip=visible_rect).split())
 
-        text = " ".join(
-            " ".join(page.get_text("text", clip=region).split())
-            for region in regions
-            if not region.is_empty
-        )
         if text:
             redaction: RedactionType = {
                 "bbox": (
