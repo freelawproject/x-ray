@@ -16,6 +16,10 @@ from .text_utils import is_ok_words, is_repeated_chars
 pymupdf.TOOLS.set_aa_level(0)
 pymupdf.mupdf.fz_set_text_aa_level(8)
 
+# The biggest page to render all at once. It's about 75MB of RGB pixels, or
+# more than 50 letter-size pages. PDF pages can be over 8x bigger.
+MAX_PAGE_PIXELS = 25_000_000
+
 
 def get_good_rectangles(page: Page) -> list[DrawnRect]:
     """Find rectangles in the PDFs that might be redactions.
@@ -262,6 +266,9 @@ def filter_redactions_by_pixmap(
     to a rendered rectangle, instead of checking that the box is one color,
     avoids false negatives when the rectangle's edges don't align to pixels.
 
+    To limit memory use, huge pages aren't rendered all at once. Instead, only
+    the area around each redaction is.
+
     :param redactions: A list of redactions that might be bad
     :param page: The PyMuPDF.Page object where the bad redactions might be
     :return: The redactions, if they are valid
@@ -271,9 +278,11 @@ def filter_redactions_by_pixmap(
 
     # Redaction boxes use unrotated coordinates, so undo any page rotation.
     page_rect = page.rect * page.derotation_matrix
-    page_pixmap = page.get_pixmap(
-        matrix=page.derotation_matrix, colorspace=pymupdf.csRGB
-    )
+    page_pixmap = None
+    if abs(page_rect) <= MAX_PAGE_PIXELS:
+        page_pixmap = page.get_pixmap(
+            matrix=page.derotation_matrix, colorspace=pymupdf.csRGB
+        )
     bad_redactions = []
     with pymupdf.open() as scratch_pdf:
         for redaction in redactions:
@@ -282,11 +291,21 @@ def filter_redactions_by_pixmap(
                 # It's entirely off the page.
                 continue
 
-            # Copy the part of the page that contains the redaction.
-            actual = pymupdf.Pixmap(
-                pymupdf.csRGB, visible_rect.irect & page_pixmap.irect, False
-            )
-            actual.copy(page_pixmap, actual.irect)
+            # Get the part of the page that contains the redaction.
+            if page_pixmap is None:
+                actual = page.get_pixmap(
+                    matrix=page.derotation_matrix,
+                    colorspace=pymupdf.csRGB,
+                    # Unlike the bbox, the clip must include page rotation.
+                    clip=visible_rect * page.rotation_matrix,
+                )
+            else:
+                actual = pymupdf.Pixmap(
+                    pymupdf.csRGB,
+                    visible_rect.irect & page_pixmap.irect,
+                    False,
+                )
+                actual.copy(page_pixmap, actual.irect)
             color = actual.pixel(actual.width // 2, actual.height // 2)
 
             # Draw the same rectangle by itself, in the color at its center.

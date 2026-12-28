@@ -5,7 +5,7 @@ X-Ray Tests
 import os
 import unittest
 from pathlib import Path
-from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest import IsolatedAsyncioTestCase, TestCase, mock
 
 import pymupdf
 
@@ -217,6 +217,20 @@ class RenderedRedactionTest(TestCase):
                     )
                 redactions = get_bad_redactions(page)
                 self.assertEqual([r["text"] for r in redactions], expected)
+
+    def test_huge_pages(self):
+        """Do huge pages get the same results without rendering them whole?"""
+        for rotation in (0, 90, 180, 270):
+            with (
+                self.subTest(rotation=rotation),
+                pymupdf.open(root_path / "rectangles_yes.pdf") as pdf,
+            ):
+                page = pdf[0]
+                page.set_rotation(rotation)
+                expected = get_bad_redactions(page)
+                self.assertEqual(len(expected), 3)
+                with mock.patch("xray.pdf_utils.MAX_PAGE_PIXELS", 0):
+                    self.assertEqual(get_bad_redactions(page), expected)
 
 
 class StretchedTextTest(TestCase):
