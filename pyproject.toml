@@ -34,7 +34,9 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "PyMuPDF==1.24.14",
+    # The full pymupdf package requires onnxruntime and other large packages for
+    # layout features that we don't use.
+    "pymupdf-lite>=2.3,<3",
     "httpx2[http2]>=2.13.1",
 ]
 
@@ -53,7 +55,7 @@ xray = "xray.__main__:main"
 dev = [
     "mypy>=2.4.0",
     "wheel>=0.48.0",
-    "pre-commit>=4.6.2",
+    "pre-commit>=4.7.0",
     "ipython>=9.17.1",
 ]
 

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import httpx2
-from fitz import Document
+from pymupdf import Document
 
 from .custom_types import PdfRedactionsDict
 from .pdf_utils import get_bad_redactions
@@ -42,7 +42,7 @@ async def inspect(file: str | bytes | Path) -> PdfRedactionsDict:
 
     with pdf:
         bad_redactions = {}
-        for page_number, page in enumerate(pdf, start=1):
+        for page_number, page in enumerate(pdf.pages(), start=1):
             redactions = get_bad_redactions(page)
             if redactions:
                 bad_redactions[page_number] = redactions
