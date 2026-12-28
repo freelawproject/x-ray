@@ -22,9 +22,11 @@ jobs:
           enable-cache: true
 
       - uses: pre-commit/action@v3.0.1
+        env:
+          SKIP: pyrefly
 
       - name: Install Python dependencies
         run: uv sync
 
-      - name: mypy Static Type Checker
-        run: uv run mypy .
+      - name: pyrefly Static Type Checker
+        run: uv run pyrefly check --error-stale-baseline --output-format full-text-with-github
