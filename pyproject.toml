@@ -6,7 +6,7 @@ requires = [
 
 [project]
 name = "x-ray"
-version = "0.4.0"
+version = "1.0.0"
 description = "A library and microservice to find bad redactions in PDFs"
 authors = [{ name = "Free Law Project", email = "info@free.law" }]
 requires-python = ">=3.11"
@@ -34,7 +34,9 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "PyMuPDF==1.24.14",
+    # The full pymupdf package requires onnxruntime and other large packages for
+    # layout features that we don't use.
+    "pymupdf-lite>=2.3,<3",
     "httpx2[http2]>=2.13.1",
 ]
 
@@ -51,44 +53,11 @@ xray = "xray.__main__:main"
 
 [dependency-groups]
 dev = [
-    "mypy>=2.4.0",
     "wheel>=0.48.0",
-    "pre-commit>=4.6.2",
+    "pre-commit>=4.7.0",
     "ipython>=9.17.1",
+    "pyrefly>=1.5.3",
 ]
 
 [tool.setuptools]
 packages = [ "xray" ]
-
-[tool.ruff]
-line-length = 79
-lint.select = [
-  # flake8-bugbear
-  "B",
-  # flake8-comprehensions
-  "C4",
-  # pycodestyle
-  "E",
-  # Pyflakes errors
-  "F",
-  # isort
-  "I",
-  # flake8-simplify
-  "SIM",
-  # flake8-tidy-imports
-  "TID",
-  # pyupgrade
-  "UP",
-  # Pyflakes warnings
-  "W",
-]
-lint.ignore = [
-  # flake8-bugbear opinionated rules
-  "B9",
-  # line-too-long
-  "E501",
-  # suppressible-exception
-  "SIM105",
-  # if-else-block-instead-of-if-exp
-  "SIM108",
-]

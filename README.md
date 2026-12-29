@@ -192,7 +192,7 @@ The PDF format is a big and complicated one, so it's difficult to do all this pe
 
 ## Contributions
 
-Please see the issues list on Github for things we need, or start a conversation if you have questions. Before you do your first contribution, we'll need a signed contributor license agreement. See the template in the repo.
+Please see the issues list on Github for things we need, or start a conversation if you have questions. Before we can accept your first contribution, you'll need to sign our contributor license agreement. You sign it online; there's nothing to print or email. When you open your first pull request, the CLA Assistant bot will comment with a link.
 
 
 ## Deployment

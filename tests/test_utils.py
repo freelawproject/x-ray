@@ -1,16 +1,13 @@
-"""
-X-Ray Tests
-"""
+"""X-Ray Tests."""
 
-import os
 import unittest
 from pathlib import Path
-from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest import IsolatedAsyncioTestCase, TestCase, mock
 
-import fitz
-from fitz import Rect
+import pymupdf
 
 import xray
+from xray.custom_types import DrawnRect
 from xray.pdf_utils import (
     get_bad_redactions,
     get_good_rectangles,
@@ -26,6 +23,7 @@ class TextTest(TestCase):
     """Do our text tools work properly?"""
 
     def test_valid_date_only_checks(self):
+        """Test date detection."""
         actual_dates = (
             "12/13/21",
             "12/14/2111",
@@ -38,6 +36,7 @@ class TextTest(TestCase):
                 self.assertTrue(looks_like_a_date(d))
 
     def test_invalid_date_only_checks(self):
+        """Test invalid date detection."""
         not_dates = (
             "111/11/11",
             "asdf-",
@@ -53,39 +52,31 @@ class RectTest(TestCase):
     """Do our rectangle-finding utilities work properly?"""
 
     def test_we_find_rectangles_when_we_should(self):
+        """Do we find rectangles we should?"""
         paths = (
             root_path / "rectangles_yes.pdf",
             root_path / "rectangles_yes_2.pdf",
         )
         for path in paths:
-            with fitz.open(path) as pdf, self.subTest(f"{path=}"):
+            with pymupdf.open(path) as pdf, self.subTest(f"{path=}"):
                 page = pdf[0]
                 self.assertTrue(get_good_rectangles(page))
 
     def test_we_do_not_find_rectangles_when_we_should_not(self):
+        """Do we not find rectangles we shouldn't?"""
         path = root_path / "rectangles_no.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             self.assertFalse(get_good_rectangles(page))
-
-
-def rectangle_factory(
-    bbox: tuple[float, ...], seqno: int, fill: float
-) -> Rect:
-    """Factory for making little rectangles with extra attributes"""
-    r = Rect(*bbox)
-    r.seqno = seqno
-    r.fill = fill
-    return r
 
 
 class IntersectionTest(TestCase):
     """Do rectangles intersect properly?"""
 
-    rect = rectangle_factory(
+    rect = DrawnRect(
         (1, 1, 2, 2),
         seqno=0,  # All other rectangles are on top!
-        fill=1,
+        fill=(1,),
     )
 
     def test_in_one_of_many(self):
@@ -94,8 +85,8 @@ class IntersectionTest(TestCase):
             intersects(
                 self.rect,
                 [
-                    rectangle_factory((0.5, 0.5, 3, 3), 1, 1),
-                    rectangle_factory((3, 3, 4, 4), 1, 1),
+                    DrawnRect((0.5, 0.5, 3, 3), 1, (1,)),
+                    DrawnRect((3, 3, 4, 4), 1, (1,)),
                 ],
             )
         )
@@ -106,8 +97,8 @@ class IntersectionTest(TestCase):
             intersects(
                 self.rect,
                 [
-                    rectangle_factory((3, 3, 4, 4), 1, 1),
-                    rectangle_factory((4, 4, 5, 5), 1, 1),
+                    DrawnRect((3, 3, 4, 4), 1, (1,)),
+                    DrawnRect((4, 4, 5, 5), 1, (1,)),
                 ],
             )
         )
@@ -118,8 +109,8 @@ class IntersectionTest(TestCase):
             intersects(
                 self.rect,
                 [
-                    rectangle_factory((0.5, 0.5, 3, 3), 1, 1),
-                    rectangle_factory((0.6, 0.6, 4, 4), 1, 1),
+                    DrawnRect((0.5, 0.5, 3, 3), 1, (1,)),
+                    DrawnRect((0.6, 0.6, 4, 4), 1, (1,)),
                 ],
             )
         )
@@ -129,7 +120,7 @@ class IntersectionTest(TestCase):
         self.assertTrue(
             intersects(
                 self.rect,
-                [rectangle_factory((0.5, 0.5, 1.5, 1.5), 1, 1)],
+                [DrawnRect((0.5, 0.5, 1.5, 1.5), 1, (1,))],
             )
         )
 
@@ -138,22 +129,25 @@ class OcclusionTest(IsolatedAsyncioTestCase):
     """Can we get a list of bad redactions?"""
 
     def test_finding_bad_redactions(self):
+        """Do we find bad redactions?"""
         path = root_path / "rectangles_yes.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             chars = get_intersecting_chars(page, get_good_rectangles(page))
         self.assertEqual(len(chars), 64)
 
     def test_cross_hatches_are_ok(self):
+        """Are cross hatched redactions ok?"""
         path = root_path / "bad_cross_hatched_redactions.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             chars = get_intersecting_chars(page, get_good_rectangles(page))
         self.assertEqual(len(chars), 639)
 
     def test_ignoring_partial_occlusions(self):
+        """Do we ignore partial occlusions?"""
         path = root_path / "partial_intersections_ok.pdf"
-        with fitz.open(path) as pdf:
+        with pymupdf.open(path) as pdf:
             page = pdf[0]
             chars = get_intersecting_chars(page, get_good_rectangles(page))
         self.assertEqual(len(chars), 0)
@@ -181,9 +175,7 @@ class OcclusionTest(IsolatedAsyncioTestCase):
         )
 
     def test_text_on_rectangles_ok(self):
-        """Is text on top of an opaque rectangles, wrongly marked as a bad
-        redaction?
-        """
+        """Is text on top of an opaque rectangles, wrongly marked as a bad redaction?"""
         # Files selected randomly. Each is numbered sequentially. The number
         # represents the page number from the original doc that these are
         # sampled from.
@@ -199,7 +191,7 @@ class OcclusionTest(IsolatedAsyncioTestCase):
         for path in paths:
             path = root_path / path
             with self.subTest(f"{path=}"):
-                with fitz.open(path) as pdf:
+                with pymupdf.open(path) as pdf:
                     page = pdf[0]
                     chars = get_bad_redactions(page)
                 self.assertEqual(
@@ -209,22 +201,77 @@ class OcclusionTest(IsolatedAsyncioTestCase):
                 )
 
 
+class RenderedRedactionTest(TestCase):
+    """Do we compare redactions to the rendered page properly?"""
+
+    def test_rectangle_not_aligned_to_pixels(self):
+        """Do we handle rectangles with edges that fall between pixels?"""
+        for text_on_top, expected in ((False, ["Secret"]), (True, [])):
+            with self.subTest(text_on_top=text_on_top), pymupdf.open() as pdf:
+                page = pdf.new_page()
+                page.insert_text((103, 112), "Secret", fontsize=10)
+                page.draw_rect(
+                    (100.3, 100.3, 160.3, 116.3), color=None, fill=(0, 0, 0)
+                )
+                if text_on_top:
+                    page.insert_text(
+                        (103, 112), "Visible", fontsize=10, color=(1, 1, 1)
+                    )
+                redactions = get_bad_redactions(page)
+                self.assertEqual([r["text"] for r in redactions], expected)
+
+    def test_huge_pages(self):
+        """Do huge pages get the same results without rendering them whole?"""
+        for rotation in (0, 90, 180, 270):
+            with (
+                self.subTest(rotation=rotation),
+                pymupdf.open(root_path / "rectangles_yes.pdf") as pdf,
+            ):
+                page = pdf[0]
+                page.set_rotation(rotation)
+                expected = get_bad_redactions(page)
+                self.assertEqual(len(expected), 3)
+                with mock.patch("xray.pdf_utils.MAX_PAGE_PIXELS", 0):
+                    self.assertEqual(get_bad_redactions(page), expected)
+
+
+class StretchedTextTest(TestCase):
+    """Do we find bad redactions when text is stretched?"""
+
+    def test_horizontally_stretched_text(self):
+        """Do we find text that's three times wider than normal?"""
+        with pymupdf.open() as pdf:
+            page = pdf.new_page()
+            origin = pymupdf.Point(100, 112)
+            page.insert_text(
+                origin,
+                "Secret",
+                fontsize=10,
+                morph=(origin, pymupdf.Matrix(3, 1)),
+            )
+            page.draw_rect((95, 100, 300, 116), color=None, fill=(0, 0, 0))
+            redactions = get_bad_redactions(page)
+        self.assertEqual([r["text"] for r in redactions], ["Secret"])
+
+
 class InspectApiTest(IsolatedAsyncioTestCase):
     """Does the API of the inspect method work properly?"""
 
     async def test_inspect_works_with_path_or_str(self):
+        """Does inspect work with a path or a string?"""
         path_str = "rectangles_yes.pdf"
         paths = (
             root_path / path_str,
-            os.path.join(str(root_path), path_str),
+            str(root_path / path_str),
         )
         for path in paths:
             redactions = await xray.inspect(path)
             self.assertTrue(redactions)
 
     async def test_inspect_works_with_bytes(self):
+        """Does inspect work with bytes?"""
         path = root_path / "rectangles_yes.pdf"
-        with open(path, "rb") as f:
+        with path.open("rb") as f:
             data = f.read()
 
         redactions = await xray.inspect(data)
@@ -237,7 +284,8 @@ class IntegrationTest(IsolatedAsyncioTestCase):
     path = root_path / "rectangles_yes.pdf"
 
     def test_bad_redactions_on_single_page(self):
-        with fitz.open(self.path) as pdf:
+        """Do we detect all bad redactions on a single page?"""
+        with pymupdf.open(self.path) as pdf:
             page = pdf[0]
             bad_redactions = get_bad_redactions(page)
         expected_bad_redaction_count = 3
@@ -251,8 +299,19 @@ class IntegrationTest(IsolatedAsyncioTestCase):
         )
 
     async def test_inspect_method_on_a_filepath(self):
+        """Does inspect work on a filepath?"""
         redactions = await xray.inspect(self.path)
         self.assertEqual(len(redactions[1]), 3)
+
+    async def test_bad_redactions_on_rotated_pages(self):
+        """Do we find the same bad redactions when a page is rotated?"""
+        expected = await xray.inspect(self.path)
+        for rotation in (90, 180, 270):
+            with self.subTest(rotation=rotation):
+                with pymupdf.open(self.path) as pdf:
+                    pdf[0].set_rotation(rotation)
+                    data = pdf.tobytes()
+                self.assertEqual(await xray.inspect(data), expected)
 
     async def test_tricky_rectangles(self):
         """Check that tricky PDFs don't create false positives.
@@ -359,6 +418,7 @@ class IntegrationTest(IsolatedAsyncioTestCase):
         )
 
     async def test_ok_words_not_redacted(self):
+        """Do ok words count as redactions?"""
         path = root_path / "ok_words.pdf"
         redactions = await xray.inspect(path)
         self.assertEqual(
@@ -368,6 +428,7 @@ class IntegrationTest(IsolatedAsyncioTestCase):
         )
 
     async def test_multiline_redaction(self):
+        """Do we correctly handle multiline redactions?"""
         path = root_path / "multi_line_redaction_ok.pdf"
         redactions = await xray.inspect(path)
         self.assertEqual(
