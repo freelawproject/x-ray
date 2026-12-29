@@ -31,8 +31,12 @@ jobs:
         with:
           enable-cache: true
 
+      # Install dependencies from the head checkout only: base and
+      # head are the same package, so installing both conflicts.
+      # The runner puts each checkout on PYTHONPATH, so each side
+      # still imports its own xray code.
       - name: Install dependencies
-        run: uv pip install --system ./base ./head
+        run: uv pip install --system ./head
 
       # Report only: finding differences never fail this job.
       # The corpus comes from the head checkout so fixtures added
