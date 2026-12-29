@@ -32,6 +32,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
+from typing import Any, cast
 
 HERE = Path(__file__).resolve().parent
 
@@ -46,7 +47,7 @@ def mask(text: str) -> str:
     return f"{head}***{tail}"
 
 
-def normalize(result: dict) -> list[dict]:
+def normalize(result: dict[Any, Any]) -> list[dict[str, Any]]:
     """Normalize an inspect() result into comparable findings."""
     findings = []
     for page, items in sorted(result.items(), key=lambda kv: int(kv[0])):
@@ -71,14 +72,14 @@ def normalize(result: dict) -> list[dict]:
     return findings
 
 
-def run_corpus(corpus: Path) -> list[dict]:
+def run_corpus(corpus: Path) -> list[dict[str, Any]]:
     """Inspect every PDF in the corpus; isolate per-file errors."""
     import xray  # Resolved from the checkout on PYTHONPATH.
 
     rows = []
     for pdf in sorted(corpus.glob("*.pdf")):
         start = time.perf_counter()
-        row = {
+        row: dict[str, Any] = {
             "file": pdf.name,
             "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest(),
         }
@@ -86,10 +87,10 @@ def run_corpus(corpus: Path) -> list[dict]:
             result = xray.inspect(pdf)
             if _inspect.iscoroutine(result):
                 result = asyncio.run(result)
-            row["findings"] = normalize(result or {})
+            row["findings"] = normalize(cast("dict[Any, Any]", result or {}))
             row["error"] = None
         except Exception as exc:  # One bad file must not abort.
-            row["findings"] = []
+            row["findings"] = cast("list[dict[str, Any]]", [])
             row["error"] = f"{type(exc).__name__}: {exc}"
         row["seconds"] = round(time.perf_counter() - start, 4)
         rows.append(row)
@@ -102,7 +103,7 @@ def run_side(
     corpus: Path,
     python: str,
     out: Path,
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Run the corpus under one checkout in a subprocess."""
     dest = out / f"{label}.json"
     env = {**os.environ, "PYTHONPATH": str(checkout)}
@@ -129,7 +130,8 @@ def run_side(
     return json.loads(dest.read_text())
 
 
-def identity(finding: dict) -> tuple:
+def identity(finding: dict[str, Any]) -> tuple[Any, ...]:
+    """Return the identity key for a finding."""
     return (
         finding["page"],
         tuple(finding["bbox"]),
@@ -137,11 +139,14 @@ def identity(finding: dict) -> tuple:
     )
 
 
-def bbox_key(finding: dict) -> tuple:
+def bbox_key(finding: dict[str, Any]) -> tuple[Any, ...]:
+    """Return the page-and-box key for a finding."""
     return (finding["page"], tuple(finding["bbox"]))
 
 
-def diff_rows(base_rows: list[dict], head_rows: list[dict]) -> list:
+def diff_rows(
+    base_rows: list[dict[str, Any]], head_rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     """Per-file added/removed/text-changed findings."""
     base = {r["file"]: r for r in base_rows}
     head = {r["file"]: r for r in head_rows}
@@ -180,7 +185,8 @@ def diff_rows(base_rows: list[dict], head_rows: list[dict]) -> list:
     return per_file
 
 
-def runtime_stats(rows: list[dict]) -> dict:
+def runtime_stats(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize per-file runtimes."""
     secs = sorted(r["seconds"] for r in rows)
     if not secs:
         return {"total_s": 0, "p50_s": 0, "p95_s": 0, "max_s": 0}
@@ -194,12 +200,13 @@ def runtime_stats(rows: list[dict]) -> dict:
 
 
 def summarize(
-    base_rows: list[dict],
-    head_rows: list[dict],
-    per_file: list,
+    base_rows: list[dict[str, Any]],
+    head_rows: list[dict[str, Any]],
+    per_file: list[dict[str, Any]],
     base_label: str,
     head_label: str,
-) -> dict:
+) -> dict[str, Any]:
+    """Build the summary metrics for the report."""
     return {
         "base_label": base_label,
         "head_label": head_label,
@@ -223,7 +230,10 @@ def summarize(
     }
 
 
-def render_markdown(summary: dict, per_file: list) -> str:
+def render_markdown(
+    summary: dict[str, Any], per_file: list[dict[str, Any]]
+) -> str:
+    """Render the report as Markdown."""
     lines = [
         "# x-ray evaluation diff: "
         f"{summary['base_label']} -> {summary['head_label']}",
@@ -260,25 +270,24 @@ def render_markdown(summary: dict, per_file: list) -> str:
         lines.append("No finding changes.")
     for entry in per_file:
         lines.append(f"### {entry['file']}")
-        for f in entry["added"]:
-            lines.append(
-                f"- ADD p{f['page']} {f['type']} "
-                f"{f['bbox']} {f['text_masked']}"
-            )
-        for f in entry["removed"]:
-            lines.append(
-                f"- DEL p{f['page']} {f['type']} "
-                f"{f['bbox']} {f['text_masked']}"
-            )
-        for c in entry["changed"]:
-            lines.append(
-                f"- CHG p{c['page']} {c['bbox']} {c['before']} -> {c['after']}"
-            )
+        lines.extend(
+            f"- ADD p{f['page']} {f['type']} {f['bbox']} {f['text_masked']}"
+            for f in entry["added"]
+        )
+        lines.extend(
+            f"- DEL p{f['page']} {f['type']} {f['bbox']} {f['text_masked']}"
+            for f in entry["removed"]
+        )
+        lines.extend(
+            f"- CHG p{c['page']} {c['bbox']} {c['before']} -> {c['after']}"
+            for c in entry["changed"]
+        )
         lines.append("")
     return "\n".join(lines)
 
 
 def main() -> int:
+    """Run the differential evaluation from the command line."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--runner", action="store_true", help=argparse.SUPPRESS
