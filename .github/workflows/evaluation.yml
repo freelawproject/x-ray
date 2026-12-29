@@ -1,0 +1,63 @@
+name: Evaluation diff (report only)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pull request head
+        uses: actions/checkout@v7
+        with:
+          path: head
+
+      - name: Check out pull request base
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.0
+        with:
+          enable-cache: true
+
+      # Install dependencies from the head checkout only: base and
+      # head are the same package, so installing both conflicts.
+      # The runner puts each checkout on PYTHONPATH, so each side
+      # still imports its own xray code.
+      - name: Install dependencies
+        run: uv pip install --system ./head
+
+      # Report only: finding differences never fail this job.
+      # The corpus comes from the head checkout so fixtures added
+      # by a pull request are evaluated on both sides.
+      - name: Run differential evaluation
+        run: |
+          python head/tools/evaluation.py \
+            --base-dir base \
+            --head-dir head \
+            --corpus head/tests/assets \
+            --out evaluation-report \
+            --base-label "base (${{ github.event.pull_request.base.sha }})" \
+            --head-label "head (${{ github.event.pull_request.head.sha }})"
+
+      - name: Publish report to job summary
+        if: always()
+        run: cat evaluation-report/diff.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evaluation-diff
+          path: evaluation-report/

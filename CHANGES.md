@@ -6,6 +6,10 @@
 
 ## Upcoming Changes
 
+ - Added a differential evaluation report for pull requests: runs
+   `inspect()` over the test corpus under the base and head
+   checkouts and reports added, removed, and changed findings with
+   masked text. Report only; it never fails a build.
  - Fix bad redactions being missed on rotated pages.
  - Removed the old contributor license agreement form. The README now says
    that the agreement is signed online through the CLA Assistant bot.
